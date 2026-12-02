@@ -17,6 +17,10 @@
 !/storage/uploads/.gitkeep
 /storage/backups/*
 !/storage/backups/.gitkeep
+/storage/private/bookings/*
+!/storage/private/bookings/.htaccess
+!/storage/private/bookings/index.php
+!/storage/private/bookings/.gitkeep
 
 # Database
 *.sqlite
@@ -34,6 +38,7 @@
 # Testing
 /tests/coverage/
 .phpunit.result.cache
+.phpunit.cache/
 
 # Build
 /node_modules/

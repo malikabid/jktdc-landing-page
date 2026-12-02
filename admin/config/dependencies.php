@@ -50,4 +50,32 @@ return function (ContainerInterface $container) {
     $container->set('twoFactor', function () use ($settings) {
         return new \RobThree\Auth\TwoFactorAuth($settings['twoFactor']['issuer']);
     });
+
+    // Booking module foundation services
+    $container->set(\App\Services\SettingsCrypto::class, function () use ($settings) {
+        return new \App\Services\SettingsCrypto($settings['app']['settings_key'] ?? '');
+    });
+
+    $container->set(\App\Services\RateLimiter::class, function () use ($container) {
+        $capsule = $container->get('db');
+        return new \App\Services\RateLimiter($capsule->getConnection());
+    });
+
+    $container->set(\App\Services\PrivateStorage::class, function () {
+        return new \App\Services\PrivateStorage();
+    });
+
+    $container->set(\App\Services\Mailer::class, function () use ($container, $settings) {
+        $container->get('db');
+        return new \App\Services\Mailer(
+            $container->get(\App\Services\SettingsCrypto::class),
+            $container->get('logger'),
+            $container->get('view'),
+            $settings['app']['env'] ?? 'production'
+        );
+    });
+
+    $container->set(\App\Services\NotificationChannel::class, function () use ($container) {
+        return $container->get(\App\Services\Mailer::class);
+    });
 };

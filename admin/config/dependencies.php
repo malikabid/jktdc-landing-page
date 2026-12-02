@@ -78,4 +78,22 @@ return function (ContainerInterface $container) {
     $container->set(\App\Services\NotificationChannel::class, function () use ($container) {
         return $container->get(\App\Services\Mailer::class);
     });
+
+    $container->set(\App\Controllers\PropertyController::class, function () use ($container, $settings) {
+        $container->get('db');
+        $basePath = ($settings['app']['base_path'] ?? '') ?: dirname(__DIR__, 2);
+        return new \App\Controllers\PropertyController(
+            $basePath,
+            $container->get(\App\Services\PrivateStorage::class)
+        );
+    });
+
+    $container->set(\App\Controllers\BookingSettingsController::class, function () use ($container) {
+        $capsule = $container->get('db');
+        return new \App\Controllers\BookingSettingsController(
+            $container->get(\App\Services\SettingsCrypto::class),
+            $container->get(\App\Services\Mailer::class),
+            $capsule->getConnection()
+        );
+    });
 };

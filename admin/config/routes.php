@@ -141,6 +141,60 @@ return function (App $app) {
         ]);
     });
 
+    // Properties management pages
+    $app->get('/properties', function (Request $request, Response $response) {
+        $view = $this->get('view');
+        return $view->render($response, 'properties/index.html.twig', [
+            'types' => \App\Models\Property::TYPES,
+            'districts' => \App\Models\Property::DISTRICTS,
+        ]);
+    });
+
+    $app->get('/properties/create', function (Request $request, Response $response) {
+        $view = $this->get('view');
+        return $view->render($response, 'properties/create.html.twig', [
+            'types' => \App\Models\Property::TYPES,
+            'districts' => \App\Models\Property::DISTRICTS,
+        ]);
+    });
+
+    $app->get('/properties/{id}/edit', function (Request $request, Response $response, array $args) {
+        $view = $this->get('view');
+        return $view->render($response, 'properties/edit.html.twig', [
+            'propertyId' => $args['id'],
+            'types' => \App\Models\Property::TYPES,
+            'districts' => \App\Models\Property::DISTRICTS,
+        ]);
+    });
+
+    // Booking settings page (Super Admin only; data loaded via SuperAdmin-protected API)
+    $app->get('/booking-settings', function (Request $request, Response $response) {
+        $authHeader = $request->getHeaderLine('Authorization');
+        if ($authHeader !== '') {
+            if (!preg_match('/Bearer\s+(.*)$/i', $authHeader, $matches)) {
+                $response->getBody()->write(json_encode(['error' => 'Invalid authorization format']));
+                return $response->withStatus(401)->withHeader('Content-Type', 'application/json');
+            }
+            try {
+                $decoded = $this->get('jwt')->verifyToken($matches[1]);
+                $user = \App\Models\User::find($decoded->user_id);
+                if (!$user || !$user->isSuperAdmin()) {
+                    $response->getBody()->write(json_encode(['error' => 'Forbidden - Super admin access required']));
+                    return $response->withStatus(403)->withHeader('Content-Type', 'application/json');
+                }
+            } catch (\Exception $e) {
+                $response->getBody()->write(json_encode(['error' => 'Invalid or expired token']));
+                return $response->withStatus(401)->withHeader('Content-Type', 'application/json');
+            }
+        }
+
+        $view = $this->get('view');
+        return $view->render($response, 'booking-settings/index.html.twig', [
+            'bounds' => \App\Controllers\BookingSettingsController::BOUNDS,
+            'encryptions' => \App\Controllers\BookingSettingsController::ALLOWED_ENCRYPTIONS,
+        ]);
+    });
+
     // Auth routes (public)
     $app->group('/api/auth', function ($group) {
         $group->post('/login', 'App\Controllers\AuthController:login');
@@ -191,6 +245,31 @@ return function (App $app) {
         $group->post('/{id}/documents', 'App\Controllers\NotificationController:uploadDocument');
         $group->delete('/{id}/documents/{docId}', 'App\Controllers\NotificationController:deleteDocument');
     })->add('App\Middleware\AdminMiddleware')->add('App\Middleware\AuthMiddleware');
+
+    // Property management routes (Admin only)
+    $app->group('/api/properties', function ($group) {
+        $group->get('', 'App\Controllers\PropertyController:index');
+        $group->get('/stats', 'App\Controllers\PropertyController:stats');
+        $group->get('/{id}', 'App\Controllers\PropertyController:show');
+        $group->post('', 'App\Controllers\PropertyController:store');
+        $group->put('/{id}', 'App\Controllers\PropertyController:update');
+        $group->patch('/{id}/status', 'App\Controllers\PropertyController:toggleStatus');
+        $group->post('/{id}/toggle-status', 'App\Controllers\PropertyController:toggleStatus');
+        $group->delete('/{id}', 'App\Controllers\PropertyController:destroy');
+        $group->post('/{id}/images', 'App\Controllers\PropertyController:uploadImage');
+        $group->delete('/{id}/images/{imageId}', 'App\Controllers\PropertyController:deleteImage');
+        $group->get('/{id}/blackouts', 'App\Controllers\PropertyController:listBlackouts');
+        $group->post('/{id}/blackouts', 'App\Controllers\PropertyController:storeBlackout');
+        $group->put('/{id}/blackouts/{blackoutId}', 'App\Controllers\PropertyController:updateBlackout');
+        $group->delete('/{id}/blackouts/{blackoutId}', 'App\Controllers\PropertyController:deleteBlackout');
+    })->add('App\Middleware\AdminMiddleware')->add('App\Middleware\AuthMiddleware');
+
+    // Booking settings routes (Super Admin only)
+    $app->group('/api/booking-settings', function ($group) {
+        $group->get('', 'App\Controllers\BookingSettingsController:index');
+        $group->put('', 'App\Controllers\BookingSettingsController:update');
+        $group->post('/test-email', 'App\Controllers\BookingSettingsController:sendTestEmail');
+    })->add('App\Middleware\SuperAdminMiddleware')->add('App\Middleware\AuthMiddleware');
 
     // Public APIs (no auth required)
     $app->get('/api/public/events', 'App\Controllers\EventController:homepage');

@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use RuntimeException;
-
 /**
  * Symmetric authenticated encryption for secret module settings
  * using libsodium secretbox (XSalsa20-Poly1305).
@@ -34,7 +32,7 @@ class SettingsCrypto
         }
 
         if ($this->rawKey === '') {
-            throw new RuntimeException('APP_SETTINGS_KEY is not configured or invalid.');
+            throw new SettingsKeyException('APP_SETTINGS_KEY is not configured or invalid.');
         }
 
         $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
@@ -50,21 +48,21 @@ class SettingsCrypto
         }
 
         if ($this->rawKey === '') {
-            throw new RuntimeException('APP_SETTINGS_KEY is not configured or invalid.');
+            throw new SettingsKeyException('APP_SETTINGS_KEY is not configured or invalid.');
         }
 
         if (!str_starts_with($payload, self::PREFIX)) {
-            throw new RuntimeException('Encrypted setting payload has an invalid prefix.');
+            throw new SettingsKeyException('Encrypted setting payload has an invalid prefix.');
         }
 
         $decoded = base64_decode(substr($payload, strlen(self::PREFIX)), true);
         if ($decoded === false) {
-            throw new RuntimeException('Encrypted setting payload is not valid base64.');
+            throw new SettingsKeyException('Encrypted setting payload is not valid base64.');
         }
 
         $minLength = SODIUM_CRYPTO_SECRETBOX_NONCEBYTES + SODIUM_CRYPTO_SECRETBOX_MACBYTES;
         if (strlen($decoded) < $minLength) {
-            throw new RuntimeException('Encrypted setting payload is truncated.');
+            throw new SettingsKeyException('Encrypted setting payload is truncated.');
         }
 
         $nonce = substr($decoded, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
@@ -72,7 +70,7 @@ class SettingsCrypto
 
         $plaintext = sodium_crypto_secretbox_open($cipher, $nonce, $this->rawKey);
         if ($plaintext === false) {
-            throw new RuntimeException('Failed to decrypt setting value.');
+            throw new SettingsKeyException('Failed to decrypt setting value.');
         }
 
         return $plaintext;
@@ -107,7 +105,7 @@ class SettingsCrypto
             if ($decoded !== false && strlen($decoded) === SODIUM_CRYPTO_SECRETBOX_KEYBYTES) {
                 return $decoded;
             }
-            throw new RuntimeException('APP_SETTINGS_KEY base64 value must decode to 32 bytes.');
+            throw new SettingsKeyException('APP_SETTINGS_KEY base64 value must decode to 32 bytes.');
         }
 
         if (ctype_xdigit($trimmed) && strlen($trimmed) === SODIUM_CRYPTO_SECRETBOX_KEYBYTES * 2) {
@@ -121,7 +119,7 @@ class SettingsCrypto
             return $trimmed;
         }
 
-        throw new RuntimeException(
+        throw new SettingsKeyException(
             'APP_SETTINGS_KEY must be a 32-byte key (base64:<44 chars>, 64 hex chars, or 32 raw bytes).'
         );
     }

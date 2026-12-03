@@ -292,8 +292,7 @@
             });
 
             if (response.status === 401) {
-                localStorage.removeItem('dotk_admin_token');
-                window.location.href = '/admin/';
+                endSession();
                 return;
             }
 
@@ -346,7 +345,7 @@
             showToast('Success', 'Property created successfully!', 'success');
             setTimeout(() => { window.location.href = `/admin/properties/${propertyId}/edit`; }, 1200);
         } catch (error) {
-            showError('Network error', 'Could not reach the server. Please try again.');
+            handleNetworkError(error);
             submitBtn.disabled = false;
             submitBtn.innerHTML = '<i class="fas fa-save"></i> Save Property';
         }

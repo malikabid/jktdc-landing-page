@@ -178,8 +178,7 @@
             });
 
             if (response.status === 401) {
-                localStorage.removeItem('dotk_admin_token');
-                window.location.href = '/admin/';
+                endSession();
                 return;
             }
 
@@ -244,8 +243,7 @@
             });
 
             if (response.status === 401) {
-                localStorage.removeItem('dotk_admin_token');
-                window.location.href = '/admin/';
+                endSession();
                 return;
             }
 
@@ -324,8 +322,7 @@
 
         const currentToken = getToken();
         if (!currentToken) {
-            showError('Session expired', 'Your session has expired. Please log in again.');
-            setTimeout(() => { window.location.href = '/admin/'; }, 1500);
+            endSession();
             return;
         }
 
@@ -391,9 +388,7 @@
             });
 
             if (response.status === 401) {
-                showError('Session expired', 'Your session has expired. Please log in again.');
-                localStorage.removeItem('dotk_admin_token');
-                setTimeout(() => { window.location.href = '/admin/'; }, 1500);
+                endSession();
                 return;
             }
 
@@ -425,8 +420,7 @@
                             });
 
                             if (uploadResponse.status === 401) {
-                                showError('Session Expired', 'Your session has expired. Please log in again.');
-                                localStorage.removeItem('dotk_admin_token');
+                                endSession();
                                 return;
                             }
 

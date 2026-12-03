@@ -303,8 +303,7 @@
             });
 
             if (response.status === 401) {
-                localStorage.removeItem('dotk_admin_token');
-                window.location.href = '/admin/';
+                endSession();
                 return;
             }
             if (!response.ok) {
@@ -340,7 +339,7 @@
             document.getElementById('propertyForm').style.display = 'block';
             document.getElementById('blackoutsSection').style.display = 'block';
         } catch (error) {
-            showError('Network error', 'Failed to reach server while loading property.');
+            handleNetworkError(error);
         }
     }
 
@@ -444,7 +443,7 @@
                 await reloadBlackouts();
             }
         } catch (error) {
-            showError('Network error', 'Could not reach server.');
+            handleNetworkError(error);
         } finally {
             btn.disabled = false;
         }
@@ -560,8 +559,7 @@
             });
 
             if (response.status === 401) {
-                localStorage.removeItem('dotk_admin_token');
-                window.location.href = '/admin/';
+                endSession();
                 return;
             }
 
@@ -602,7 +600,7 @@
             }
             await loadPropertyData();
         } catch (error) {
-            showError('Network error', 'Could not reach server.');
+            handleNetworkError(error);
         } finally {
             submitBtn.disabled = false;
             submitBtn.innerHTML = '<i class="fas fa-save"></i> Update Property';

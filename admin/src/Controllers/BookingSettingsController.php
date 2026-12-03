@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Mailer;
 use App\Services\RateLimiter;
 use App\Services\SettingsCrypto;
+use App\Services\SettingsKeyException;
 use Carbon\Carbon;
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Database\ConnectionInterface;
@@ -64,6 +65,15 @@ class BookingSettingsController
 
     public function index(Request $request, Response $response): Response
     {
+        try {
+            return $this->loadSettings($response);
+        } catch (SettingsKeyException $e) {
+            return $this->encryptionKeyError($response, $e);
+        }
+    }
+
+    private function loadSettings(Response $response): Response
+    {
         $rows = ModuleSetting::all()->keyBy('key');
         $settings = [];
 
@@ -114,6 +124,24 @@ class BookingSettingsController
     }
 
     public function update(Request $request, Response $response): Response
+    {
+        try {
+            return $this->saveSettings($request, $response);
+        } catch (SettingsKeyException $e) {
+            return $this->encryptionKeyError($response, $e);
+        }
+    }
+
+    private function encryptionKeyError(Response $response, SettingsKeyException $e): Response
+    {
+        return $this->json($response, [
+            'error' => 'Settings could not be encrypted or decrypted on the server. '
+                . 'Check that APP_SETTINGS_KEY is set correctly in admin/.env. ('
+                . $e->getMessage() . ')',
+        ], 500);
+    }
+
+    private function saveSettings(Request $request, Response $response): Response
     {
         $body = (array) ($request->getParsedBody() ?? []);
         $input = is_array($body['settings'] ?? null) ? $body['settings'] : $body;

@@ -365,8 +365,7 @@
             });
 
             if (response.status === 401) {
-                localStorage.removeItem('dotk_admin_token');
-                window.location.href = '/admin/';
+                endSession();
                 return;
             }
             if (response.status === 403) {
@@ -374,7 +373,7 @@
                 return;
             }
             if (!response.ok) {
-                showError('Could not load settings', 'Failed to fetch booking settings.');
+                handleFailure(response, await readJsonSafely(response), 'Could not load settings');
                 return;
             }
 
@@ -405,7 +404,7 @@
             document.getElementById('testEmailCard').style.display = 'block';
             document.getElementById('auditCard').style.display = 'block';
         } catch (error) {
-            showError('Network error', 'Could not reach server while loading settings.');
+            handleNetworkError(error, 'Load settings failed:');
         }
     }
 
@@ -467,14 +466,13 @@
 
             const result = await readJsonSafely(response);
             if (!response.ok || !result.success) {
-                const msg = result.errors ? Object.values(result.errors) : (result.error || 'Failed to save settings.');
-                showError('Validation failed', msg);
+                handleFailure(response, result, 'Validation failed');
             } else {
                 showToast('Success', result.message || 'Settings saved', 'success');
                 await loadSettings();
             }
         } catch (error) {
-            showError('Network error', 'Could not reach server.');
+            handleNetworkError(error, 'Save settings failed:');
         } finally {
             saveBtn.disabled = false;
             saveBtn.innerHTML = '<i class="fas fa-save"></i> Save Settings';
@@ -499,12 +497,12 @@
             });
             const result = await readJsonSafely(response);
             if (!response.ok || !result.success) {
-                showError('Test email failed', result.error || 'Failed to send test email.');
+                handleFailure(response, result, 'Test email failed');
             } else {
                 showToast('Success', result.message || 'Test email sent!', 'success');
             }
         } catch (error) {
-            showError('Network error', 'Could not reach server.');
+            handleNetworkError(error, 'Test email failed:');
         } finally {
             btn.disabled = false;
             btn.innerHTML = '<i class="fas fa-paper-plane"></i> Send Test Email';

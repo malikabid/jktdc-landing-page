@@ -19,7 +19,12 @@ pub/tenders/*
 pub/events/*
 !pub/events/.htaccess
 tests
+!admin/tests/
+!admin/tests/**
 admin/temp_secret.txt
 # Admin-uploaded notification documents; the hardening rules stay tracked
 pub/notifications/*
 !pub/notifications/.htaccess
+# Admin-uploaded property gallery images; the hardening rules stay tracked
+pub/properties/*
+!pub/properties/.htaccess

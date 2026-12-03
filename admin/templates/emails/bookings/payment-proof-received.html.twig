@@ -1,0 +1,18 @@
+{% extends 'emails/bookings/layout.html.twig' %}
+
+{% block title %}Payment Proof Received {{ booking.reference }}{% endblock %}
+{% block header %}Payment Proof Submitted{% endblock %}
+
+{% block content %}
+<p style="margin:0 0 14px;">Dear {{ booking.guest_name }},</p>
+<p style="margin:0 0 16px;">We have received your payment reference and proof for booking <strong>{{ booking.reference }}</strong>.</p>
+
+<table role="presentation" width="100%" cellspacing="0" cellpadding="6" style="border:1px solid #e5e7eb;border-radius:6px;margin-bottom:18px;font-size:14px;">
+    <tr><td style="color:#6b7280;width:40%;">Property</td><td>{{ property.title }}</td></tr>
+    <tr><td style="color:#6b7280;">Dates</td><td>{{ booking.check_in }} to {{ booking.check_out }}</td></tr>
+    <tr><td style="color:#6b7280;">UTR / Reference</td><td><strong>{{ booking.payment_reference }}</strong></td></tr>
+    <tr><td style="color:#6b7280;">Current Status</td><td>Processing (awaiting staff verification)</td></tr>
+</table>
+
+<p style="margin:0;">Our team will verify the transaction and send you a confirmation email shortly.</p>
+{% endblock %}

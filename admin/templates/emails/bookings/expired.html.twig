@@ -1,0 +1,10 @@
+{% extends 'emails/bookings/layout.html.twig' %}
+
+{% block title %}Booking Expired {{ booking.reference }}{% endblock %}
+{% block header %}Booking Hold Expired{% endblock %}
+
+{% block content %}
+<p style="margin:0 0 14px;">Dear {{ booking.guest_name }},</p>
+<p style="margin:0 0 16px;">Your pending booking <strong>{{ booking.reference }}</strong> for <strong>{{ property.title }}</strong> ({{ booking.check_in }} to {{ booking.check_out }}) has expired because payment proof was not submitted within the hold window.</p>
+<p style="margin:0;">The held dates have now been released. You may submit a new booking request if the dates remain available.</p>
+{% endblock %}

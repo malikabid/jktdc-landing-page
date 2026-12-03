@@ -1,0 +1,524 @@
+{% extends 'layout/base.html.twig' %}
+
+{% block title %}Booking Settings - DOTK Admin{% endblock %}
+
+{% block styles %}
+<style>
+    .settings-group {
+        background: #f9fafb;
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 22px;
+    }
+
+    .settings-group h2 {
+        font-size: 1.15rem;
+        color: #1f2937;
+        margin-bottom: 15px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .settings-group h2 i {
+        color: #6b21a8;
+    }
+
+    .help-text {
+        color: #6b7280;
+        font-size: 0.85rem;
+        margin-top: 5px;
+    }
+
+    .checkbox-inline {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 8px;
+    }
+
+    .checkbox-inline input[type="checkbox"] {
+        width: 18px;
+        height: 18px;
+        cursor: pointer;
+    }
+
+    .secret-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 6px;
+    }
+
+    .badge {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 20px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+    }
+
+    .badge-set { background: #dcfce7; color: #166534; }
+    .badge-unset { background: #f1f5f9; color: #475569; }
+    .badge-cleared { background: #fee2e2; color: #991b1b; }
+
+    .test-email-row {
+        display: flex;
+        gap: 12px;
+        align-items: flex-end;
+        flex-wrap: wrap;
+    }
+
+    .test-email-row .form-group {
+        flex: 1;
+        min-width: 240px;
+    }
+
+    .audit-card {
+        background: white;
+        border-radius: 12px;
+        padding: 25px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        margin-top: 25px;
+    }
+
+    .audit-card h2 {
+        font-size: 1.2rem;
+        color: #1f2937;
+        margin-bottom: 15px;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.92rem;
+    }
+
+    th, td {
+        padding: 10px 12px;
+        border-bottom: 1px solid #f3f4f6;
+        text-align: left;
+    }
+
+    th {
+        background: #f9fafb;
+        color: #374151;
+        font-weight: 600;
+        font-size: 0.8rem;
+        text-transform: uppercase;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <h1><i class="fas fa-cog"></i> Booking Module Settings</h1>
+        <a href="/admin/dashboard" class="btn-back">
+            <i class="fas fa-arrow-left"></i> Dashboard
+        </a>
+    </div>
+
+    <div class="form-card">
+        <div id="loadingContainer" class="loading-container">
+            <i class="fas fa-spinner fa-spin"></i>
+            <p>Loading settings...</p>
+        </div>
+
+        <form id="settingsForm" style="display: none;">
+            <div class="settings-group">
+                <h2><i class="fas fa-sliders-h"></i> Module &amp; Booking Rules</h2>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Booking Module Status</label>
+                        <div class="checkbox-inline">
+                            <input type="checkbox" id="module_enabled" name="module_enabled">
+                            <label for="module_enabled">Enable online booking module site-wide</label>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="guest_min_lead_days">Guest Min Lead Days</label>
+                        <input type="number" class="form-control" id="guest_min_lead_days"
+                               min="{{ bounds.guest_min_lead_days[0] }}" max="{{ bounds.guest_min_lead_days[1] }}" required>
+                        <p class="help-text">Range: {{ bounds.guest_min_lead_days[0] }}–{{ bounds.guest_min_lead_days[1] }} days before check-in.</p>
+                    </div>
+                </div>
+
+                <div class="form-row four-cols">
+                    <div class="form-group">
+                        <label class="form-label" for="hold_hours">Payment Hold (Hours)</label>
+                        <input type="number" class="form-control" id="hold_hours"
+                               min="{{ bounds.hold_hours[0] }}" max="{{ bounds.hold_hours[1] }}" required>
+                        <p class="help-text">{{ bounds.hold_hours[0] }}–{{ bounds.hold_hours[1] }} hours</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="otp_expiry_minutes">OTP Expiry (Minutes)</label>
+                        <input type="number" class="form-control" id="otp_expiry_minutes"
+                               min="{{ bounds.otp_expiry_minutes[0] }}" max="{{ bounds.otp_expiry_minutes[1] }}" required>
+                        <p class="help-text">{{ bounds.otp_expiry_minutes[0] }}–{{ bounds.otp_expiry_minutes[1] }} minutes</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="otp_max_attempts">OTP Max Attempts</label>
+                        <input type="number" class="form-control" id="otp_max_attempts"
+                               min="{{ bounds.otp_max_attempts[0] }}" max="{{ bounds.otp_max_attempts[1] }}" required>
+                        <p class="help-text">{{ bounds.otp_max_attempts[0] }}–{{ bounds.otp_max_attempts[1] }} attempts</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="id_proof_retention_days">Completed ID Retention (Days)</label>
+                        <input type="number" class="form-control" id="id_proof_retention_days"
+                               min="{{ bounds.id_proof_retention_days[0] }}" max="{{ bounds.id_proof_retention_days[1] }}" required>
+                        <p class="help-text">{{ bounds.id_proof_retention_days[0] }}–{{ bounds.id_proof_retention_days[1] }} days after check-out</p>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="cancelled_expired_id_retention_days">Cancelled / Expired ID Retention (Days)</label>
+                        <input type="number" class="form-control" id="cancelled_expired_id_retention_days"
+                               min="{{ bounds.cancelled_expired_id_retention_days[0] }}" max="{{ bounds.cancelled_expired_id_retention_days[1] }}" required>
+                        <p class="help-text">{{ bounds.cancelled_expired_id_retention_days[0] }}–{{ bounds.cancelled_expired_id_retention_days[1] }} days after cancellation or expiry</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="payment_proof_retention_days">Payment Proof Retention (Days)</label>
+                        <input type="number" class="form-control" id="payment_proof_retention_days"
+                               min="{{ bounds.payment_proof_retention_days[0] }}" max="{{ bounds.payment_proof_retention_days[1] }}" required>
+                        <p class="help-text">{{ bounds.payment_proof_retention_days[0] }}–{{ bounds.payment_proof_retention_days[1] }} days after check-out (completed) or status change (cancelled/expired)</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="settings-group">
+                <h2><i class="fas fa-university"></i> Offline Payment (Bank &amp; UPI)</h2>
+                <div class="form-row">
+                    <div class="form-group full-width">
+                        <div class="checkbox-inline">
+                            <input type="checkbox" id="offline_payment_enabled" name="offline_payment_enabled">
+                            <label for="offline_payment_enabled">Enable offline bank / UPI payment method (all bank &amp; UPI fields required)</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="bank_account_name">Bank Account Name</label>
+                        <input type="text" class="form-control" id="bank_account_name" maxlength="255">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="bank_name">Bank Name</label>
+                        <input type="text" class="form-control" id="bank_name" maxlength="255">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <div class="secret-meta">
+                            <label class="form-label" for="bank_account_number" style="margin-bottom: 0;">Bank Account Number (Encrypted)</label>
+                            <span class="badge badge-unset" id="bank_account_number_badge">Not set</span>
+                        </div>
+                        <input type="password" class="form-control" id="bank_account_number" autocomplete="new-password"
+                               placeholder="Enter new value to set or replace">
+                        <div class="checkbox-inline">
+                            <input type="checkbox" id="clear_bank_account_number">
+                            <label for="clear_bank_account_number">Clear stored account number</label>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="bank_ifsc">Bank IFSC Code</label>
+                        <input type="text" class="form-control" id="bank_ifsc" maxlength="255">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="upi_id">UPI ID</label>
+                        <input type="text" class="form-control" id="upi_id" maxlength="255">
+                    </div>
+                </div>
+            </div>
+
+            <div class="settings-group">
+                <h2><i class="fas fa-envelope"></i> Outbound Email (SMTP)</h2>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="smtp_host">SMTP Host</label>
+                        <input type="text" class="form-control" id="smtp_host" maxlength="255">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="smtp_port">SMTP Port</label>
+                        <input type="number" class="form-control" id="smtp_port"
+                               min="{{ bounds.smtp_port[0] }}" max="{{ bounds.smtp_port[1] }}" required>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="smtp_encryption">SMTP Encryption</label>
+                        <select class="form-control" id="smtp_encryption">
+                            {% for enc in encryptions %}
+                            <option value="{{ enc }}">{{ enc|upper }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="smtp_username">SMTP Username</label>
+                        <input type="text" class="form-control" id="smtp_username" maxlength="255" autocomplete="off">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <div class="secret-meta">
+                            <label class="form-label" for="smtp_password" style="margin-bottom: 0;">SMTP Password (Encrypted)</label>
+                            <span class="badge badge-unset" id="smtp_password_badge">Not set</span>
+                        </div>
+                        <input type="password" class="form-control" id="smtp_password" autocomplete="new-password"
+                               placeholder="Enter new value to set or replace">
+                        <div class="checkbox-inline">
+                            <input type="checkbox" id="clear_smtp_password">
+                            <label for="clear_smtp_password">Clear stored SMTP password</label>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="mail_from_address">From Email Address</label>
+                        <input type="email" class="form-control" id="mail_from_address" maxlength="255">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="mail_from_name">From Name</label>
+                        <input type="text" class="form-control" id="mail_from_name" maxlength="255">
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn-primary" id="saveBtn">
+                    <i class="fas fa-save"></i> Save Settings
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <div class="audit-card" id="testEmailCard" style="display: none;">
+        <h2><i class="fas fa-paper-plane"></i> Send Test Email</h2>
+        <p class="help-text">Save your SMTP settings first, then send a test email to verify delivery.</p>
+        <div class="test-email-row" style="margin-top: 12px;">
+            <div class="form-group">
+                <label class="form-label" for="testEmailRecipient">Recipient Email</label>
+                <input type="email" class="form-control" id="testEmailRecipient" placeholder="Leave blank to use your admin email">
+            </div>
+            <button type="button" class="btn-primary" id="sendTestEmailBtn" onclick="sendTestEmail()">
+                <i class="fas fa-paper-plane"></i> Send Test Email
+            </button>
+        </div>
+    </div>
+
+    <div class="audit-card" id="auditCard" style="display: none;">
+        <h2><i class="fas fa-history"></i> Settings Change Audit (No Values Stored)</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Setting Key</th>
+                    <th>Action</th>
+                    <th>Changed By</th>
+                    <th>Changed At</th>
+                </tr>
+            </thead>
+            <tbody id="auditBody"></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const TEXT_KEYS = [
+        'bank_account_name',
+        'bank_name',
+        'bank_ifsc',
+        'upi_id',
+        'hold_hours',
+        'otp_expiry_minutes',
+        'otp_max_attempts',
+        'id_proof_retention_days',
+        'cancelled_expired_id_retention_days',
+        'payment_proof_retention_days',
+        'guest_min_lead_days',
+        'smtp_host',
+        'smtp_port',
+        'smtp_encryption',
+        'smtp_username',
+        'mail_from_address',
+        'mail_from_name'
+    ];
+
+    document.addEventListener('DOMContentLoaded', loadSettings);
+
+    async function loadSettings() {
+        try {
+            const response = await fetch('/admin/api/booking-settings', {
+                headers: { 'Authorization': `Bearer ${getToken()}` }
+            });
+
+            if (response.status === 401) {
+                localStorage.removeItem('dotk_admin_token');
+                window.location.href = '/admin/';
+                return;
+            }
+            if (response.status === 403) {
+                window.location.href = '/admin/dashboard';
+                return;
+            }
+            if (!response.ok) {
+                showError('Could not load settings', 'Failed to fetch booking settings.');
+                return;
+            }
+
+            const data = await response.json();
+            const settings = data.settings || {};
+
+            document.getElementById('module_enabled').checked = settings.module_enabled?.value === 'true';
+            document.getElementById('offline_payment_enabled').checked = settings.offline_payment_enabled?.value === 'true';
+
+            TEXT_KEYS.forEach((key) => {
+                const el = document.getElementById(key);
+                if (el && settings[key]) {
+                    el.value = settings[key].value ?? '';
+                }
+            });
+
+            updateSecretBadge('bank_account_number', !!settings.bank_account_number?.is_set);
+            updateSecretBadge('smtp_password', !!settings.smtp_password?.is_set);
+            document.getElementById('bank_account_number').value = '';
+            document.getElementById('smtp_password').value = '';
+            document.getElementById('clear_bank_account_number').checked = false;
+            document.getElementById('clear_smtp_password').checked = false;
+
+            renderAudit(data.audit || []);
+
+            document.getElementById('loadingContainer').style.display = 'none';
+            document.getElementById('settingsForm').style.display = 'block';
+            document.getElementById('testEmailCard').style.display = 'block';
+            document.getElementById('auditCard').style.display = 'block';
+        } catch (error) {
+            showError('Network error', 'Could not reach server while loading settings.');
+        }
+    }
+
+    function updateSecretBadge(key, isSet) {
+        const badge = document.getElementById(`${key}_badge`);
+        if (!badge) return;
+        badge.textContent = isSet ? 'Set' : 'Not set';
+        badge.className = `badge ${isSet ? 'badge-set' : 'badge-unset'}`;
+    }
+
+    function renderAudit(rows) {
+        const tbody = document.getElementById('auditBody');
+        if (!rows.length) {
+            tbody.innerHTML = '<tr><td colspan="4">No settings changes recorded yet.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = rows.map(r => `
+            <tr>
+                <td><code>${escapeHtml(r.key)}</code></td>
+                <td><span class="badge ${r.action === 'set' ? 'badge-set' : 'badge-cleared'}">${escapeHtml(r.action)}</span></td>
+                <td>${escapeHtml(r.actor)}</td>
+                <td>${escapeHtml(r.changed_at)}</td>
+            </tr>
+        `).join('');
+    }
+
+    document.getElementById('settingsForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const saveBtn = document.getElementById('saveBtn');
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+
+        const settingsPayload = {
+            module_enabled: document.getElementById('module_enabled').checked,
+            offline_payment_enabled: document.getElementById('offline_payment_enabled').checked,
+            bank_account_number: document.getElementById('bank_account_number').value,
+            smtp_password: document.getElementById('smtp_password').value
+        };
+
+        TEXT_KEYS.forEach((key) => {
+            settingsPayload[key] = document.getElementById(key).value;
+        });
+
+        const body = {
+            settings: settingsPayload,
+            clear_bank_account_number: document.getElementById('clear_bank_account_number').checked,
+            clear_smtp_password: document.getElementById('clear_smtp_password').checked
+        };
+
+        try {
+            const response = await fetch('/admin/api/booking-settings', {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + getToken()
+                },
+                body: JSON.stringify(body)
+            });
+
+            const result = await readJsonSafely(response);
+            if (!response.ok || !result.success) {
+                const msg = result.errors ? Object.values(result.errors) : (result.error || 'Failed to save settings.');
+                showError('Validation failed', msg);
+            } else {
+                showToast('Success', result.message || 'Settings saved', 'success');
+                await loadSettings();
+            }
+        } catch (error) {
+            showError('Network error', 'Could not reach server.');
+        } finally {
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = '<i class="fas fa-save"></i> Save Settings';
+        }
+    });
+
+    async function sendTestEmail() {
+        const btn = document.getElementById('sendTestEmailBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
+
+        try {
+            const response = await fetch('/admin/api/booking-settings/test-email', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + getToken()
+                },
+                body: JSON.stringify({
+                    recipient: document.getElementById('testEmailRecipient').value.trim()
+                })
+            });
+            const result = await readJsonSafely(response);
+            if (!response.ok || !result.success) {
+                showError('Test email failed', result.error || 'Failed to send test email.');
+            } else {
+                showToast('Success', result.message || 'Test email sent!', 'success');
+            }
+        } catch (error) {
+            showError('Network error', 'Could not reach server.');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-paper-plane"></i> Send Test Email';
+        }
+    }
+
+    function escapeHtml(value) {
+        if (value === null || value === undefined) return '';
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+</script>
+{% endblock %}

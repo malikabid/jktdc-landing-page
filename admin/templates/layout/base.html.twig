@@ -15,6 +15,20 @@
                 <i class="fas fa-shield-alt"></i>
                 <span>DOTK Admin</span>
             </a>
+            <div class="navbar-links" id="navbarLinks">
+                <a href="/admin/dashboard" class="nav-link">
+                    <i class="fas fa-tachometer-alt"></i> Dashboard
+                </a>
+                <a href="/admin/properties" class="nav-link" id="navProperties" style="display: none;">
+                    <i class="fas fa-building"></i> Properties
+                </a>
+                <a href="/admin/bookings" class="nav-link" id="navBookings" style="display: none;">
+                    <i class="fas fa-calendar-check"></i> Bookings
+                </a>
+                <a href="/admin/booking-settings" class="nav-link" id="navBookingSettings" style="display: none;">
+                    <i class="fas fa-cog"></i> Booking Settings
+                </a>
+            </div>
             <div class="navbar-user">
                 <div class="user-info">
                     <div class="user-name" id="userName">Loading...</div>
@@ -159,6 +173,17 @@
                     const data = await response.json();
                     document.getElementById('userName').textContent = data.user.full_name;
                     document.getElementById('userRole').textContent = data.user.role.replace('_', ' ');
+                    const role = data.user.role;
+                    if (role === 'super_admin' || role === 'admin') {
+                        const navProperties = document.getElementById('navProperties');
+                        if (navProperties) navProperties.style.display = 'inline-flex';
+                        const navBookings = document.getElementById('navBookings');
+                        if (navBookings) navBookings.style.display = 'inline-flex';
+                    }
+                    if (role === 'super_admin') {
+                        const navSettings = document.getElementById('navBookingSettings');
+                        if (navSettings) navSettings.style.display = 'inline-flex';
+                    }
                 }
             } catch (error) {
                 console.error('Error loading user info:', error);

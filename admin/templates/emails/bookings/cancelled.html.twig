@@ -1,0 +1,18 @@
+{% extends 'emails/bookings/layout.html.twig' %}
+
+{% block title %}Booking Cancelled {{ booking.reference }}{% endblock %}
+{% block header %}Booking Cancelled{% endblock %}
+
+{% block content %}
+<p style="margin:0 0 14px;">Dear {{ booking.guest_name }},</p>
+<p style="margin:0 0 16px;">Your booking <strong>{{ booking.reference }}</strong> for <strong>{{ property.title }}</strong> ({{ booking.check_in }} to {{ booking.check_out }}) has been cancelled.</p>
+
+<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:14px;margin-bottom:16px;">
+    <div><strong>Cancellation Reason:</strong> {{ booking.cancelled_reason }}</div>
+    {% if booking.refund_note %}
+    <div style="margin-top:8px;"><strong>Refund Note:</strong> {{ booking.refund_note }}</div>
+    {% endif %}
+</div>
+
+<p style="margin:0;font-size:14px;color:#4b5563;">If you have questions regarding offline refunds or alternative dates, please contact the Directorate of Tourism Kashmir.</p>
+{% endblock %}

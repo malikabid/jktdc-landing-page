@@ -109,6 +109,21 @@ class Booking extends Model
         return $query->whereIn('status', self::HOLDING_STATUSES);
     }
 
+    /**
+     * Bookings that block dates at the given moment. A pending_payment hold whose
+     * expires_at has passed no longer blocks dates, even before the expiry cron
+     * has changed its status.
+     */
+    public function scopeHoldingDatesAt(Builder $query, Carbon $now): Builder
+    {
+        return $query->whereIn('status', self::HOLDING_STATUSES)
+            ->where(function (Builder $q) use ($now) {
+                $q->where('status', '!=', self::STATUS_PENDING_PAYMENT)
+                    ->orWhereNull('expires_at')
+                    ->orWhere('expires_at', '>', $now);
+            });
+    }
+
     public function scopeByStatus(Builder $query, string $status): Builder
     {
         return $query->where('status', $status);

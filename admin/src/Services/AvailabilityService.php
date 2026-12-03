@@ -117,7 +117,7 @@ class AvailabilityService
         $reqEndWithBuffer = $checkOut->copy()->addDays($maintenanceDays);
 
         $holdingBookings = Booking::where('property_id', $property->id)
-            ->whereIn('status', Booking::HOLDING_STATUSES)
+            ->holdingDatesAt(Carbon::now())
             ->where('check_in', '<', $reqEndWithBuffer->format('Y-m-d'))
             ->get(['id', 'check_in', 'check_out', 'status']);
 
@@ -185,7 +185,7 @@ class AvailabilityService
         }
 
         $bookings = Booking::where('property_id', $property->id)
-            ->whereIn('status', Booking::HOLDING_STATUSES)
+            ->holdingDatesAt(Carbon::now())
             ->where('check_in', '<=', $toStr)
             ->orderBy('check_in')
             ->get(['check_in', 'check_out']);

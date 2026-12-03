@@ -85,6 +85,7 @@ final class AvailabilityServiceTest extends TestCase
             $table->string('email', 255);
             $table->unsignedInteger('guests_count')->default(1);
             $table->string('status', 30);
+            $table->dateTime('expires_at')->nullable();
             $table->timestamps();
         });
 
@@ -228,6 +229,49 @@ final class AvailabilityServiceTest extends TestCase
         // 2027-03-03 is maintenance day for completed booking -> blocked
         $this->expectException(DomainException::class);
         $this->service->assertBookable($this->property, '2027-03-03', '2027-03-05', 10, $this->today);
+    }
+
+    public function testLapsedPendingHoldDoesNotBlockDatesButActiveHoldDoes(): void
+    {
+        // Lapsed hold: expires_at is in the past, cron has not run yet.
+        Booking::create([
+            'reference' => 'BK-LAPS-0001',
+            'property_id' => $this->property->id,
+            'check_in' => '2027-03-10',
+            'check_out' => '2027-03-12',
+            'nights' => 2,
+            'price_per_day' => 10000,
+            'total_amount' => 20000,
+            'guest_name' => 'Guest L',
+            'phone' => '9999999999',
+            'email' => 'l@example.com',
+            'guests_count' => 10,
+            'status' => Booking::STATUS_PENDING_PAYMENT,
+            'expires_at' => Carbon::now()->subHour(),
+        ]);
+
+        $res = $this->service->assertBookable($this->property, '2027-03-10', '2027-03-12', 10, $this->today);
+        $this->assertSame(2, $res['nights']);
+
+        // Active hold on the same dates: expires_at is in the future, so it blocks.
+        Booking::create([
+            'reference' => 'BK-ACTV-0001',
+            'property_id' => $this->property->id,
+            'check_in' => '2027-03-20',
+            'check_out' => '2027-03-22',
+            'nights' => 2,
+            'price_per_day' => 10000,
+            'total_amount' => 20000,
+            'guest_name' => 'Guest M',
+            'phone' => '9999999999',
+            'email' => 'm@example.com',
+            'guests_count' => 10,
+            'status' => Booking::STATUS_PENDING_PAYMENT,
+            'expires_at' => Carbon::now()->addHour(),
+        ]);
+
+        $this->expectException(DomainException::class);
+        $this->service->assertBookable($this->property, '2027-03-20', '2027-03-22', 10, $this->today);
     }
 
     public function testCancelledAndExpiredBookingsReleaseDates(): void

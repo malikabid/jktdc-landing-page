@@ -1,0 +1,352 @@
+// Property Detail, Availability Check, OTP Verification, and Booking Submission
+class BookingManager {
+  constructor() {
+    this.config = null;
+    this.property = null;
+    this.availability = null;
+  }
+
+  getQueryParams() {
+    return new URLSearchParams(window.location.search);
+  }
+
+  buildQuerySuffix(extraParams = {}) {
+    const current = this.getQueryParams();
+    const out = new URLSearchParams();
+    if (current.get('showBooking') === '1') out.set('showBooking', '1');
+    if (current.get('theme')) out.set('theme', current.get('theme'));
+    Object.entries(extraParams).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') out.set(k, String(v));
+    });
+    const qs = out.toString();
+    return qs ? `?${qs}` : '';
+  }
+
+  async init() {
+    const params = this.getQueryParams();
+    if (params.get('showBooking') !== '1') {
+      this.showUnavailable();
+      return;
+    }
+
+    try {
+      const cfgRes = await fetch('/admin/api/public/booking-config');
+      if (!cfgRes.ok) {
+        this.showUnavailable();
+        return;
+      }
+      this.config = await cfgRes.json();
+      if (!this.config || this.config.module_enabled !== true) {
+        this.showUnavailable();
+        return;
+      }
+    } catch (err) {
+      this.showUnavailable();
+      return;
+    }
+
+    const backLink = document.getElementById('backToListLink');
+    if (backLink) backLink.href = `/properties.html${this.buildQuerySuffix()}`;
+
+    const slug = params.get('slug');
+    if (!slug) {
+      this.showPropertyError('No property selected. Return to the property listing to choose one.');
+      return;
+    }
+
+    try {
+      const propRes = await fetch(`/admin/api/public/properties/${encodeURIComponent(slug)}`);
+      if (!propRes.ok) {
+        this.showPropertyError('Property not found or no longer available.');
+        return;
+      }
+      const propData = await propRes.json();
+      this.property = propData.property;
+
+      const availRes = await fetch(`/admin/api/public/properties/${this.property.id}/availability`);
+      if (availRes.ok) {
+        this.availability = await availRes.json();
+      }
+    } catch (err) {
+      this.showPropertyError('Could not load property details. Please try again.');
+      return;
+    }
+
+    document.getElementById('bookingUnavailable').hidden = true;
+    document.getElementById('bookingMain').hidden = false;
+
+    this.renderProperty();
+    this.bindForm();
+  }
+
+  showUnavailable() {
+    document.getElementById('bookingMain').hidden = true;
+    document.getElementById('bookingUnavailable').hidden = false;
+  }
+
+  showPropertyError(message) {
+    document.getElementById('bookingUnavailable').hidden = true;
+    document.getElementById('bookingMain').hidden = false;
+    const detail = document.getElementById('propertyDetailLayout');
+    detail.innerHTML = `<div class="booking-alert booking-alert--error">${this.escapeHtml(message)}</div>`;
+  }
+
+  renderProperty() {
+    const p = this.property;
+    document.title = `${p.title} - Directorate of Tourism Kashmir`;
+
+    const mainImg = document.getElementById('galleryMain');
+    const thumbs = document.getElementById('galleryThumbs');
+    const images = Array.isArray(p.images) ? p.images : [];
+
+    if (images.length > 0) {
+      mainImg.innerHTML = `<img id="activeGalleryImage" src="${this.escapeHtml(images[0].url)}" alt="${this.escapeHtml(p.title)}">`;
+      thumbs.innerHTML = images.slice(0, 6).map((img, idx) => `
+        <button type="button" class="booking-gallery__thumb ${idx === 0 ? 'booking-gallery__thumb--active' : ''}"
+                data-url="${this.escapeHtml(img.url)}" aria-label="View photo ${idx + 1}">
+          <img src="${this.escapeHtml(img.url)}" alt="${this.escapeHtml(p.title)} photo ${idx + 1}">
+        </button>
+      `).join('');
+
+      thumbs.querySelectorAll('.booking-gallery__thumb').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const active = document.getElementById('activeGalleryImage');
+          if (active) active.src = btn.dataset.url;
+          thumbs.querySelectorAll('.booking-gallery__thumb').forEach(b => b.classList.remove('booking-gallery__thumb--active'));
+          btn.classList.add('booking-gallery__thumb--active');
+        });
+      });
+    } else {
+      mainImg.innerHTML = '<span><i class="fas fa-building fa-4x"></i></span>';
+      thumbs.innerHTML = '';
+    }
+
+    document.getElementById('propertyTitle').textContent = `${p.title} - ${p.typeLabel}`;
+    document.getElementById('propertyMeta').textContent =
+      `${p.district} | Capacity ${p.capacity} guests | Rs ${Number(p.pricePerDay).toLocaleString('en-IN')} per day`;
+    document.getElementById('propertyAddress').textContent = p.address || '';
+    document.getElementById('propertyDescription').textContent = p.description || '';
+
+    const mapLink = document.getElementById('propertyMapLink');
+    if (p.mapUrl) {
+      mapLink.href = p.mapUrl;
+      mapLink.hidden = false;
+    } else {
+      mapLink.hidden = true;
+    }
+
+    const amenitiesEl = document.getElementById('propertyAmenities');
+    amenitiesEl.innerHTML = (p.amenities || []).map(a =>
+      `<li class="booking-amenities__tag">${this.escapeHtml(a)}</li>`
+    ).join('');
+
+    document.getElementById('stayRules').textContent =
+      `Stay: ${p.minStayDays}–${p.maxStayDays} day(s) | Advance window: up to ${p.advanceBookingDays} days | Maintenance buffer: ${p.maintenanceDays} day(s)`;
+
+    const blockedEl = document.getElementById('blockedDatesInfo');
+    const ranges = this.availability?.blocked_ranges || [];
+    if (!p.isAvailable) {
+      blockedEl.innerHTML = `<div class="booking-alert booking-alert--error">This property is currently unavailable${p.unavailableReason ? ': ' + this.escapeHtml(p.unavailableReason) : '.'}</div>`;
+      document.getElementById('bookingForm').querySelectorAll('input, button').forEach(el => { el.disabled = true; });
+    } else if (ranges.length > 0) {
+      blockedEl.innerHTML = `
+        <strong>Unavailable Dates:</strong>
+        <ul class="booking-blocked-list">
+          ${ranges.slice(0, 12).map(r => `<li>${this.escapeHtml(r.start_date)} to ${this.escapeHtml(r.end_date)} (${this.escapeHtml(r.type)})</li>`).join('')}
+        </ul>
+      `;
+    } else {
+      blockedEl.innerHTML = '<div class="booking-card__meta">No upcoming blocked dates.</div>';
+    }
+
+    const leadDays = this.config?.guest_min_lead_days ?? 1;
+    const minDate = new Date();
+    minDate.setDate(minDate.getDate() + leadDays);
+    const minStr = minDate.toISOString().split('T')[0];
+
+    const maxDate = new Date();
+    maxDate.setDate(maxDate.getDate() + (p.advanceBookingDays || 90));
+    const maxStr = maxDate.toISOString().split('T')[0];
+
+    const checkInInput = document.getElementById('checkIn');
+    const checkOutInput = document.getElementById('checkOut');
+    checkInInput.min = minStr;
+    checkInInput.max = maxStr;
+    checkOutInput.min = minStr;
+
+    const guestsInput = document.getElementById('guestsCount');
+    guestsInput.max = p.capacity;
+  }
+
+  bindForm() {
+    const checkInEl = document.getElementById('checkIn');
+    const checkOutEl = document.getElementById('checkOut');
+
+    const updateTotal = () => {
+      const start = checkInEl.value;
+      const end = checkOutEl.value;
+      const totalEl = document.getElementById('totalEstimate');
+      if (!start || !end) {
+        totalEl.textContent = 'Select check-in and check-out dates to see total.';
+        return;
+      }
+      const d1 = new Date(`${start}T00:00:00`);
+      const d2 = new Date(`${end}T00:00:00`);
+      const nights = Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+      if (nights <= 0) {
+        totalEl.textContent = 'Check-out date must be after check-in date.';
+        return;
+      }
+      const total = nights * Number(this.property.pricePerDay);
+      totalEl.textContent = `Total: Rs ${total.toLocaleString('en-IN')} (${nights} day${nights === 1 ? '' : 's'})`;
+    };
+
+    checkInEl.addEventListener('change', updateTotal);
+    checkOutEl.addEventListener('change', updateTotal);
+
+    document.getElementById('sendOtpBtn').addEventListener('click', () => this.sendOtp());
+    document.getElementById('bookingForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.submitBooking();
+    });
+  }
+
+  showFormMessage(message, isError = false) {
+    const box = document.getElementById('formFeedback');
+    box.className = `booking-alert ${isError ? 'booking-alert--error' : 'booking-alert--success'}`;
+    box.textContent = message;
+    box.hidden = false;
+  }
+
+  async sendOtp() {
+    const email = document.getElementById('guestEmail').value.trim();
+    if (!email) {
+      this.showFormMessage('Enter your email address before requesting a code.', true);
+      return;
+    }
+
+    const btn = document.getElementById('sendOtpBtn');
+    btn.disabled = true;
+    btn.textContent = 'Sending code...';
+
+    try {
+      const res = await fetch('/admin/api/public/bookings/otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        this.showFormMessage(data.error || 'Could not send verification code.', true);
+      } else {
+        document.getElementById('otpRow').hidden = false;
+        this.showFormMessage(`Verification code sent to ${email}. Valid for ${data.expires_in_minutes || 10} minutes.`);
+      }
+    } catch (err) {
+      this.showFormMessage('Network error while sending verification code.', true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Send email code';
+    }
+  }
+
+  async submitBooking() {
+    const otpInput = document.getElementById('otpCode');
+    const otpCode = otpInput ? otpInput.value.trim() : '';
+    if (!otpCode) {
+      document.getElementById('otpRow').hidden = false;
+      this.showFormMessage('Please click "Send email code" and enter the 6-digit verification code.', true);
+      return;
+    }
+
+    const idFile = document.getElementById('idProof').files[0];
+    if (!idFile) {
+      this.showFormMessage('Please upload your ID proof (PDF, JPG, or PNG).', true);
+      return;
+    }
+
+    const btn = document.getElementById('bookNowBtn');
+    btn.disabled = true;
+    btn.textContent = 'Submitting...';
+
+    const formData = new FormData();
+    formData.append('property_id', String(this.property.id));
+    formData.append('check_in', document.getElementById('checkIn').value);
+    formData.append('check_out', document.getElementById('checkOut').value);
+    formData.append('guest_name', document.getElementById('guestName').value.trim());
+    formData.append('phone', document.getElementById('guestPhone').value.trim());
+    formData.append('email', document.getElementById('guestEmail').value.trim());
+    formData.append('guests_count', document.getElementById('guestsCount').value);
+    formData.append('purpose', document.getElementById('bookingPurpose').value.trim());
+    formData.append('otp_code', otpCode);
+    formData.append('id_proof', idFile);
+
+    try {
+      const res = await fetch('/admin/api/public/bookings', {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        this.showFormMessage(data.error || 'Could not complete booking.', true);
+        return;
+      }
+
+      this.renderConfirmation(data);
+    } catch (err) {
+      this.showFormMessage('Network error while submitting booking.', true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Book now';
+    }
+  }
+
+  renderConfirmation(data) {
+    const b = data.booking;
+    const pay = data.payment_instructions;
+    const statusUrl = `/booking-status.html${this.buildQuerySuffix({ ref: b.reference })}`;
+
+    const paymentHtml = pay ? `
+      <div class="booking-payment-box">
+        <strong>Offline Payment Instructions</strong>
+        <p style="margin:6px 0;">Pay <strong>Rs ${Number(b.totalAmount).toLocaleString('en-IN')}</strong> before hold expiry, then upload your UTR / screenshot on the booking status page.</p>
+        <div><strong>Account Name:</strong> ${this.escapeHtml(pay.bank_account_name)}</div>
+        <div><strong>Bank:</strong> ${this.escapeHtml(pay.bank_name)}</div>
+        <div><strong>Account Number:</strong> ${this.escapeHtml(pay.bank_account_number)}</div>
+        <div><strong>IFSC:</strong> ${this.escapeHtml(pay.bank_ifsc)}</div>
+        <div><strong>UPI ID:</strong> ${this.escapeHtml(pay.upi_id)}</div>
+      </div>
+    ` : '';
+
+    document.getElementById('bookingForm').hidden = true;
+    const box = document.getElementById('bookingConfirmation');
+    box.hidden = false;
+    box.innerHTML = `
+      <div class="booking-alert booking-alert--success">
+        <strong>Booking Created!</strong> Reference: <strong>${this.escapeHtml(b.reference)}</strong>
+      </div>
+      <div><strong>Status:</strong> ${this.escapeHtml(b.statusLabel)}</div>
+      <div><strong>Dates:</strong> ${this.escapeHtml(b.checkIn)} to ${this.escapeHtml(b.checkOut)} (${b.nights} days)</div>
+      <div><strong>Total:</strong> Rs ${Number(b.totalAmount).toLocaleString('en-IN')}</div>
+      ${paymentHtml}
+      <a class="booking-btn" style="width:100%;margin-top:10px;" href="${this.escapeHtml(statusUrl)}">
+        Upload Payment Proof / Check Status
+      </a>
+    `;
+  }
+
+  escapeHtml(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const manager = new BookingManager();
+  manager.init();
+});

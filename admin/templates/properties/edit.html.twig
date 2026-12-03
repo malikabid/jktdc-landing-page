@@ -1,0 +1,620 @@
+{% extends 'layout/base.html.twig' %}
+
+{% block title %}Edit Property - DOTK Admin{% endblock %}
+
+{% block styles %}
+<style>
+    .checkbox-group {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding-top: 32px;
+    }
+
+    .checkbox-group input[type="checkbox"] {
+        width: 18px;
+        height: 18px;
+        cursor: pointer;
+    }
+
+    .checkbox-group label {
+        cursor: pointer;
+        color: #374151;
+    }
+
+    .help-text {
+        color: #6b7280;
+        font-size: 0.85rem;
+        margin-top: 5px;
+    }
+
+    .gallery-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+        gap: 15px;
+        margin-top: 12px;
+    }
+
+    .gallery-item {
+        background: white;
+        border: 1px solid #fcd34d;
+        border-radius: 8px;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .gallery-item img {
+        width: 100%;
+        height: 120px;
+        object-fit: cover;
+        border-radius: 6px;
+        background: #f1f5f9;
+    }
+
+    .section-card {
+        background: white;
+        border-radius: 12px;
+        padding: 30px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        margin-top: 25px;
+    }
+
+    .section-card h2 {
+        font-size: 1.25rem;
+        color: #1f2937;
+        margin-bottom: 15px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .blackouts-list {
+        margin-top: 20px;
+    }
+
+    .blackout-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 12px 15px;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        margin-bottom: 10px;
+        gap: 15px;
+    }
+
+    .blackout-dates {
+        font-weight: 600;
+        color: #1f2937;
+    }
+
+    .blackout-reason {
+        color: #64748b;
+        font-size: 0.9rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <h1><i class="fas fa-edit"></i> Edit Property</h1>
+        <a href="/admin/properties" class="btn-back">
+            <i class="fas fa-arrow-left"></i> Back to List
+        </a>
+    </div>
+
+    <div class="form-card">
+        <div id="loadingContainer" class="loading-container">
+            <i class="fas fa-spinner fa-spin"></i>
+            <p>Loading property details...</p>
+        </div>
+
+        <form id="propertyForm" style="display: none;">
+            <input type="hidden" id="propertyId" value="{{ propertyId }}">
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" for="title">Title <span class="required">*</span></label>
+                    <input type="text" class="form-control" id="title" name="title" maxlength="255" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="slug">Slug <span class="required">*</span></label>
+                    <input type="text" class="form-control" id="slug" name="slug" required>
+                </div>
+            </div>
+
+            <div class="form-row four-cols">
+                <div class="form-group">
+                    <label class="form-label" for="type">Type <span class="required">*</span></label>
+                    <select class="form-control" id="type" name="type" required>
+                        {% for type in types %}
+                        <option value="{{ type }}">{{ type|replace({'_': ' '})|title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="district">District <span class="required">*</span></label>
+                    <select class="form-control" id="district" name="district" required>
+                        {% for district in districts %}
+                        <option value="{{ district }}">{{ district }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="price_per_day">Price / Day (INR) <span class="required">*</span></label>
+                    <input type="number" class="form-control" id="price_per_day" name="price_per_day" min="1" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="capacity">Capacity <span class="required">*</span></label>
+                    <input type="number" class="form-control" id="capacity" name="capacity" min="1" required>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group full-width">
+                    <label class="form-label" for="address">Address <span class="required">*</span></label>
+                    <textarea class="form-control" id="address" name="address" rows="2" required></textarea>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" for="map_url">Map URL</label>
+                    <input type="url" class="form-control" id="map_url" name="map_url">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="amenities">Amenities</label>
+                    <input type="text" class="form-control" id="amenities" name="amenities">
+                    <p class="help-text">Comma-separated list of amenities.</p>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group full-width">
+                    <label class="form-label" for="description">Description</label>
+                    <textarea class="form-control" id="description" name="description" rows="4"></textarea>
+                </div>
+            </div>
+
+            <div class="form-row four-cols">
+                <div class="form-group">
+                    <label class="form-label" for="min_stay_days">Min Stay (Days)</label>
+                    <input type="number" class="form-control" id="min_stay_days" name="min_stay_days" min="1" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="max_stay_days">Max Stay (Days)</label>
+                    <input type="number" class="form-control" id="max_stay_days" name="max_stay_days" min="1" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="advance_booking_days">Advance Window (Days)</label>
+                    <input type="number" class="form-control" id="advance_booking_days" name="advance_booking_days" min="1" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="maintenance_days">Maintenance Buffer (Days)</label>
+                    <input type="number" class="form-control" id="maintenance_days" name="maintenance_days" min="0" required>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" for="status">Status</label>
+                    <select class="form-control" id="status" name="status">
+                        <option value="draft">Draft</option>
+                        <option value="published">Published</option>
+                    </select>
+                </div>
+                <div class="form-group checkbox-group">
+                    <input type="checkbox" id="is_available" name="is_available">
+                    <label for="is_available">Available for booking</label>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group full-width">
+                    <label class="form-label" for="unavailable_reason">Unavailable Reason (if unchecked)</label>
+                    <input type="text" class="form-control" id="unavailable_reason" name="unavailable_reason" maxlength="500">
+                </div>
+            </div>
+
+            <div class="existing-docs-section" id="existingImagesSection" style="display: none;">
+                <h3><i class="fas fa-images"></i> Existing Gallery Images</h3>
+                <div class="gallery-grid" id="existingImagesList"></div>
+            </div>
+
+            <div class="documents-section">
+                <h3><i class="fas fa-upload"></i> Add New Gallery Images</h3>
+                <p class="help-text">Supported formats: JPG, PNG. Max size: 5MB each.</p>
+
+                <div id="imagesContainer">
+                    <div class="document-row" data-row="1">
+                        <div class="form-group">
+                            <label class="form-label">Photo</label>
+                            <input type="file" class="form-control gallery-file" accept=".jpg,.jpeg,.png">
+                        </div>
+                        <div></div>
+                        <button type="button" class="btn-remove-doc" style="display: none;">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="button" id="addImageBtn" class="btn-add-doc">
+                    <i class="fas fa-plus"></i> Add Another Photo
+                </button>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn-primary" id="submitBtn">
+                    <i class="fas fa-save"></i> Update Property
+                </button>
+                <a href="/admin/properties" class="btn-secondary">
+                    <i class="fas fa-times"></i> Cancel
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <div class="section-card" id="blackoutsSection" style="display: none;">
+        <h2><i class="fas fa-calendar-times"></i> Blackout Date Ranges</h2>
+        <p class="help-text">Block dates for repairs, VIP events, or seasonal closure.</p>
+
+        <form id="blackoutForm" style="margin-top: 15px;">
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" for="blackoutStart">Start Date <span class="required">*</span></label>
+                    <input type="date" class="form-control" id="blackoutStart" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="blackoutEnd">End Date <span class="required">*</span></label>
+                    <input type="date" class="form-control" id="blackoutEnd" required>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group full-width">
+                    <label class="form-label" for="blackoutReason">Reason <span class="required">*</span></label>
+                    <input type="text" class="form-control" id="blackoutReason" maxlength="500" placeholder="e.g., Annual maintenance" required>
+                </div>
+            </div>
+            <button type="submit" class="btn-primary" id="addBlackoutBtn">
+                <i class="fas fa-plus"></i> Add Blackout
+            </button>
+        </form>
+
+        <div class="blackouts-list" id="blackoutsList"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const propertyId = document.getElementById('propertyId').value;
+    const MAX_IMAGE_MB = 5;
+    let imageRowCount = 1;
+
+    document.addEventListener('DOMContentLoaded', loadPropertyData);
+
+    async function loadPropertyData() {
+        try {
+            const response = await fetch(`/admin/api/properties/${propertyId}`, {
+                headers: { 'Authorization': `Bearer ${getToken()}` }
+            });
+
+            if (response.status === 401) {
+                endSession();
+                return;
+            }
+            if (!response.ok) {
+                showError('Could not load property', 'Failed to load property details.');
+                return;
+            }
+
+            const result = await response.json();
+            const p = result.property;
+
+            document.getElementById('title').value = p.title || '';
+            document.getElementById('slug').value = p.slug || '';
+            document.getElementById('type').value = p.type || 'marriage_hall';
+            document.getElementById('district').value = p.district || '';
+            document.getElementById('price_per_day').value = p.price_per_day || '';
+            document.getElementById('capacity').value = p.capacity || 1;
+            document.getElementById('address').value = p.address || '';
+            document.getElementById('map_url').value = p.map_url || '';
+            document.getElementById('amenities').value = Array.isArray(p.amenities) ? p.amenities.join(', ') : '';
+            document.getElementById('description').value = p.description || '';
+            document.getElementById('min_stay_days').value = p.min_stay_days || 1;
+            document.getElementById('max_stay_days').value = p.max_stay_days || 30;
+            document.getElementById('advance_booking_days').value = p.advance_booking_days || 90;
+            document.getElementById('maintenance_days').value = p.maintenance_days ?? 1;
+            document.getElementById('status').value = p.status || 'draft';
+            document.getElementById('is_available').checked = !!p.is_available;
+            document.getElementById('unavailable_reason').value = p.unavailable_reason || '';
+
+            renderExistingImages(p.images || []);
+            renderBlackouts(p.blackouts || []);
+
+            document.getElementById('loadingContainer').style.display = 'none';
+            document.getElementById('propertyForm').style.display = 'block';
+            document.getElementById('blackoutsSection').style.display = 'block';
+        } catch (error) {
+            handleNetworkError(error);
+        }
+    }
+
+    function renderExistingImages(images) {
+        const section = document.getElementById('existingImagesSection');
+        const list = document.getElementById('existingImagesList');
+        if (!images.length) {
+            section.style.display = 'none';
+            list.innerHTML = '';
+            return;
+        }
+        section.style.display = 'block';
+        list.innerHTML = images.map(img => `
+            <div class="gallery-item" data-image-id="${img.id}">
+                <img src="${escapeHtml(img.url)}" alt="Property image">
+                <button type="button" class="btn-delete-doc" onclick="deleteImage(${img.id}, this)">
+                    <i class="fas fa-trash"></i> Remove
+                </button>
+            </div>
+        `).join('');
+    }
+
+    async function deleteImage(imageId, btn) {
+        if (!confirm('Delete this photo?')) return;
+        btn.disabled = true;
+        try {
+            const response = await fetch(`/admin/api/properties/${propertyId}/images/${imageId}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${getToken()}` }
+            });
+            const data = await readJsonSafely(response);
+            if (!response.ok || !data.success) {
+                throw new Error(data.error || 'Failed to delete image');
+            }
+            btn.closest('.gallery-item').remove();
+            if (!document.querySelectorAll('#existingImagesList .gallery-item').length) {
+                document.getElementById('existingImagesSection').style.display = 'none';
+            }
+            showToast('Success', 'Image deleted', 'success');
+        } catch (error) {
+            showError('Could not delete image', error.message);
+            btn.disabled = false;
+        }
+    }
+
+    function renderBlackouts(blackouts) {
+        const container = document.getElementById('blackoutsList');
+        if (!blackouts.length) {
+            container.innerHTML = '<p class="no-docs-msg">No blackout ranges configured.</p>';
+            return;
+        }
+        container.innerHTML = blackouts.map(b => `
+            <div class="blackout-item" data-blackout-id="${b.id}">
+                <div>
+                    <div class="blackout-dates">${escapeHtml(b.start_date)} to ${escapeHtml(b.end_date)}</div>
+                    <div class="blackout-reason">${escapeHtml(b.reason)}</div>
+                </div>
+                <button type="button" class="btn-delete-doc" onclick="deleteBlackout(${b.id}, this)">
+                    <i class="fas fa-trash"></i> Delete
+                </button>
+            </div>
+        `).join('');
+    }
+
+    async function reloadBlackouts() {
+        const response = await fetch(`/admin/api/properties/${propertyId}/blackouts`, {
+            headers: { 'Authorization': `Bearer ${getToken()}` }
+        });
+        if (response.ok) {
+            const data = await response.json();
+            renderBlackouts(data.blackouts || []);
+        }
+    }
+
+    document.getElementById('blackoutForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const btn = document.getElementById('addBlackoutBtn');
+        btn.disabled = true;
+
+        const payload = {
+            start_date: document.getElementById('blackoutStart').value,
+            end_date: document.getElementById('blackoutEnd').value,
+            reason: document.getElementById('blackoutReason').value.trim()
+        };
+
+        try {
+            const response = await fetch(`/admin/api/properties/${propertyId}/blackouts`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + getToken()
+                },
+                body: JSON.stringify(payload)
+            });
+            const data = await readJsonSafely(response);
+            if (!response.ok || !data.success) {
+                showError('Could not add blackout', data.error || 'Failed to add blackout');
+            } else {
+                document.getElementById('blackoutForm').reset();
+                showToast('Success', 'Blackout added', 'success');
+                await reloadBlackouts();
+            }
+        } catch (error) {
+            handleNetworkError(error);
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    async function deleteBlackout(blackoutId, btn) {
+        if (!confirm('Delete this blackout range?')) return;
+        btn.disabled = true;
+        try {
+            const response = await fetch(`/admin/api/properties/${propertyId}/blackouts/${blackoutId}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${getToken()}` }
+            });
+            const data = await readJsonSafely(response);
+            if (!response.ok || !data.success) {
+                throw new Error(data.error || 'Failed to delete blackout');
+            }
+            showToast('Success', 'Blackout deleted', 'success');
+            await reloadBlackouts();
+        } catch (error) {
+            showError('Could not delete blackout', error.message);
+            btn.disabled = false;
+        }
+    }
+
+    document.getElementById('addImageBtn').addEventListener('click', function () {
+        imageRowCount++;
+        const container = document.getElementById('imagesContainer');
+        const row = document.createElement('div');
+        row.className = 'document-row';
+        row.dataset.row = imageRowCount;
+        row.innerHTML = `
+            <div class="form-group">
+                <label class="form-label">Photo</label>
+                <input type="file" class="form-control gallery-file" accept=".jpg,.jpeg,.png">
+            </div>
+            <div></div>
+            <button type="button" class="btn-remove-doc"><i class="fas fa-trash"></i></button>
+        `;
+        container.appendChild(row);
+        updateRemoveButtons();
+    });
+
+    document.getElementById('imagesContainer').addEventListener('click', function (e) {
+        if (e.target.closest('.btn-remove-doc')) {
+            e.target.closest('.document-row').remove();
+            imageRowCount--;
+            updateRemoveButtons();
+        }
+    });
+
+    function updateRemoveButtons() {
+        const rows = document.querySelectorAll('#imagesContainer .document-row');
+        rows.forEach((row) => {
+            row.querySelector('.btn-remove-doc').style.display = rows.length > 1 ? 'block' : 'none';
+        });
+    }
+
+    document.getElementById('propertyForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const submitBtn = document.getElementById('submitBtn');
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Updating...';
+
+        const fileInputs = document.querySelectorAll('.gallery-file');
+        const allowedTypes = ['image/jpeg', 'image/png'];
+        for (const input of fileInputs) {
+            if (input.files.length > 0) {
+                const file = input.files[0];
+                if (!allowedTypes.includes(file.type)) {
+                    showError('Invalid image type', `"${file.name}" is not a JPG or PNG image.`);
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="fas fa-save"></i> Update Property';
+                    return;
+                }
+                if (file.size > MAX_IMAGE_MB * 1024 * 1024) {
+                    showError('Image too large', `"${file.name}" exceeds the ${MAX_IMAGE_MB} MB limit.`);
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="fas fa-save"></i> Update Property';
+                    return;
+                }
+            }
+        }
+
+        const payload = {
+            title: document.getElementById('title').value.trim(),
+            slug: document.getElementById('slug').value.trim(),
+            type: document.getElementById('type').value,
+            district: document.getElementById('district').value,
+            address: document.getElementById('address').value.trim(),
+            map_url: document.getElementById('map_url').value.trim(),
+            description: document.getElementById('description').value.trim(),
+            price_per_day: document.getElementById('price_per_day').value,
+            capacity: document.getElementById('capacity').value,
+            amenities: document.getElementById('amenities').value,
+            min_stay_days: parseInt(document.getElementById('min_stay_days').value, 10),
+            max_stay_days: parseInt(document.getElementById('max_stay_days').value, 10),
+            advance_booking_days: document.getElementById('advance_booking_days').value,
+            maintenance_days: document.getElementById('maintenance_days').value,
+            status: document.getElementById('status').value,
+            is_available: document.getElementById('is_available').checked,
+            unavailable_reason: document.getElementById('unavailable_reason').value.trim()
+        };
+
+        try {
+            const response = await fetch(`/admin/api/properties/${propertyId}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + getToken()
+                },
+                body: JSON.stringify(payload)
+            });
+
+            if (response.status === 401) {
+                endSession();
+                return;
+            }
+
+            const result = await readJsonSafely(response);
+            if (!response.ok || !result.success) {
+                showError('Could not update property', result.error || 'Failed to update property.');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fas fa-save"></i> Update Property';
+                return;
+            }
+
+            const uploadErrors = [];
+            for (const input of fileInputs) {
+                if (input.files.length > 0) {
+                    const file = input.files[0];
+                    const formData = new FormData();
+                    formData.append('image', file);
+                    try {
+                        const uploadRes = await fetch(`/admin/api/properties/${propertyId}/images`, {
+                            method: 'POST',
+                            headers: { 'Authorization': 'Bearer ' + getToken() },
+                            body: formData
+                        });
+                        const uploadJson = await readJsonSafely(uploadRes);
+                        if (!uploadRes.ok || !uploadJson.success) {
+                            uploadErrors.push(`${file.name} — ${uploadJson.error || 'upload failed'}`);
+                        }
+                    } catch (err) {
+                        uploadErrors.push(`${file.name} — ${err.message}`);
+                    }
+                }
+            }
+
+            if (uploadErrors.length > 0) {
+                showError('Some images failed to upload', ['Property details were saved, but these images failed:', ...uploadErrors]);
+            } else {
+                showToast('Success', 'Property updated successfully!', 'success');
+            }
+            await loadPropertyData();
+        } catch (error) {
+            handleNetworkError(error);
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i class="fas fa-save"></i> Update Property';
+        }
+    });
+
+    function escapeHtml(value) {
+        if (value === null || value === undefined) return '';
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Book a Property - Directorate of Tourism Kashmir</title>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap"
+    />
+    <link rel="stylesheet" href="/pub/css/theme.css?v=ad8a8a88" />
+    <link rel="stylesheet" href="/pub/css/style.css?v=ad8a8a88" />
+  </head>
+  <body>
+    <div id="header-placeholder"></div>
+
+    <main class="main-content">
+      <div class="booking-page" id="bookingPageRoot">
+        <div id="bookingUnavailable" class="booking-unavailable" hidden>
+          <h2>Online Booking Unavailable</h2>
+          <p>Online property booking is not currently available.</p>
+          <a href="/" class="booking-btn" style="margin-top: 16px;">Back to Home</a>
+        </div>
+
+        <div id="bookingMain" hidden>
+          <div class="booking-page__topbar">
+            <div>
+              <h1 class="booking-page__title">Kashmir Tourism | Book a Property</h1>
+              <p class="booking-page__subtitle">Browse marriage halls and tourist huts across Kashmir</p>
+            </div>
+            <div class="booking-page__actions">
+              <a id="checkStatusLink" href="/booking-status.html?showBooking=1" class="booking-btn booking-btn--outline">
+                <i class="fas fa-search"></i> Check My Booking
+              </a>
+            </div>
+          </div>
+
+          <div class="booking-filters">
+            <div class="booking-filters__group">
+              <label class="booking-filters__label" for="districtFilter">District</label>
+              <select id="districtFilter" class="booking-select">
+                <option value="">District: All</option>
+              </select>
+            </div>
+            <div class="booking-filters__group">
+              <label class="booking-filters__label" for="typeFilter">Property Type</label>
+              <select id="typeFilter" class="booking-select">
+                <option value="">Type: All</option>
+                <option value="marriage_hall">Marriage Hall</option>
+                <option value="tourist_hut">Tourist Hut</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="booking-grid" id="propertiesGrid"></div>
+        </div>
+      </div>
+    </main>
+
+    <div id="footer-placeholder"></div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="/pub/js/theme-switcher.js?v=ad8a8a88"></script>
+    <script src="/pub/js/header.js?v=ad8a8a88"></script>
+    <script src="/pub/js/properties-manager.js?v=ad8a8a88"></script>
+  </body>
+</html>

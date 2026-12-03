@@ -268,7 +268,16 @@
             errorAlert.style.display = 'none';
             successAlert.style.display = 'none';
         }
-        
+
+        // Show why we are here if the admin was logged out (expired token, etc.).
+        try {
+            const notice = sessionStorage.getItem('dotk_admin_notice');
+            if (notice) {
+                sessionStorage.removeItem('dotk_admin_notice');
+                showError(notice);
+            }
+        } catch (e) { /* storage blocked: no notice */ }
+
         loginForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             hideAlerts();
@@ -294,8 +303,14 @@
                     body: JSON.stringify({ username, password })
                 });
                 
-                const data = await response.json();
-                
+                let data = {};
+                try {
+                    data = await response.json();
+                } catch (parseError) {
+                    // Not JSON (for example, a server error page).
+                    data = {};
+                }
+
                 if (response.ok && data.success) {
                     // Store token in localStorage
                     localStorage.setItem('dotk_admin_token', data.token);

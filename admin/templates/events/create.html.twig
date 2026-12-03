@@ -126,8 +126,7 @@
         
         const currentToken = getToken();
         if (!currentToken) {
-            showToast('Session Expired', 'Please login again.', 'error');
-            setTimeout(() => { window.location.href = '/admin/'; }, 1500);
+            endSession();
             return;
         }
         

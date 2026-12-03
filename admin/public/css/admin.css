@@ -43,6 +43,30 @@ body {
   color: white;
 }
 
+.navbar-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  color: rgba(255, 255, 255, 0.9);
+  text-decoration: none;
+  font-size: 0.92rem;
+  font-weight: 500;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.nav-link:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: white;
+}
+
 .navbar-user {
   display: flex;
   align-items: center;
@@ -554,6 +578,10 @@ select.form-control {
 
   .navbar-content {
     padding: 0 15px;
+  }
+
+  .navbar-links {
+    display: none;
   }
 
   .user-info {

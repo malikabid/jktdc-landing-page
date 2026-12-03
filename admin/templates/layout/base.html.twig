@@ -15,6 +15,20 @@
                 <i class="fas fa-shield-alt"></i>
                 <span>DOTK Admin</span>
             </a>
+            <div class="navbar-links" id="navbarLinks">
+                <a href="/admin/dashboard" class="nav-link">
+                    <i class="fas fa-tachometer-alt"></i> Dashboard
+                </a>
+                <a href="/admin/properties" class="nav-link" id="navProperties" style="display: none;">
+                    <i class="fas fa-building"></i> Properties
+                </a>
+                <a href="/admin/bookings" class="nav-link" id="navBookings" style="display: none;">
+                    <i class="fas fa-calendar-check"></i> Bookings
+                </a>
+                <a href="/admin/booking-settings" class="nav-link" id="navBookingSettings" style="display: none;">
+                    <i class="fas fa-cog"></i> Booking Settings
+                </a>
+            </div>
             <div class="navbar-user">
                 <div class="user-info">
                     <div class="user-name" id="userName">Loading...</div>
@@ -151,14 +165,24 @@
                     headers: { 'Authorization': `Bearer ${getToken()}` }
                 });
                 if (response.status === 401) {
-                    localStorage.removeItem('dotk_admin_token');
-                    window.location.href = '/admin/';
+                    endSession();
                     return;
                 }
                 if (response.ok) {
                     const data = await response.json();
                     document.getElementById('userName').textContent = data.user.full_name;
                     document.getElementById('userRole').textContent = data.user.role.replace('_', ' ');
+                    const role = data.user.role;
+                    if (role === 'super_admin' || role === 'admin') {
+                        const navProperties = document.getElementById('navProperties');
+                        if (navProperties) navProperties.style.display = 'inline-flex';
+                        const navBookings = document.getElementById('navBookings');
+                        if (navBookings) navBookings.style.display = 'inline-flex';
+                    }
+                    if (role === 'super_admin') {
+                        const navSettings = document.getElementById('navBookingSettings');
+                        if (navSettings) navSettings.style.display = 'inline-flex';
+                    }
                 }
             } catch (error) {
                 console.error('Error loading user info:', error);
@@ -228,6 +252,91 @@
 
             modal.hidden = false;
             modal.querySelector('.error-modal__close').focus();
+        }
+
+        // Ends the admin session: clears the token and returns to the login page,
+        // which shows `message` once. Used for expired or revoked tokens.
+        function endSession(message) {
+            try {
+                localStorage.removeItem('dotk_admin_token');
+                localStorage.removeItem('dotk_admin_user');
+                sessionStorage.setItem(
+                    'dotk_admin_notice',
+                    message || 'Your session has expired. Please log in again.'
+                );
+            } catch (e) { /* storage blocked: the redirect still happens */ }
+            window.location.href = '/admin/';
+        }
+
+        // Maps a failed response to a title and message the user can act on.
+        // `result` is the parsed JSON body (may be empty). Returns { title, message, ended }.
+        function describeFailure(response, result, fallbackTitle) {
+            const status = response ? response.status : 0;
+            const body = result || {};
+            let serverMsg = body.error || body.message || '';
+            // Plain-text or HTML error pages from proxies are not user messages.
+            if (typeof serverMsg === 'string' && serverMsg.trim().startsWith('<')) {
+                serverMsg = '';
+            }
+            if (!serverMsg && body.errors) {
+                serverMsg = Object.values(body.errors).flat();
+            }
+
+            if (status === 401) {
+                return { title: 'Session expired', message: 'Your login has expired. Please log in again.', ended: true };
+            }
+            if (status === 403) {
+                return { title: 'Not allowed', message: serverMsg || 'Your account does not have permission to do this.' };
+            }
+            if (status === 404) {
+                return { title: 'Not found', message: serverMsg || 'The item could not be found. It may have been deleted.' };
+            }
+            if (status === 409) {
+                return { title: 'Conflict', message: serverMsg || 'This change conflicts with existing data.' };
+            }
+            if (status === 413) {
+                return { title: 'Upload too large', message: serverMsg || 'The upload is larger than the server accepts.' };
+            }
+            if (status === 429) {
+                return { title: 'Too many attempts', message: serverMsg || 'Please wait a few minutes and try again.' };
+            }
+            if (status === 400 || status === 422) {
+                return { title: fallbackTitle || 'Please check the form', message: serverMsg || 'Some fields are invalid.' };
+            }
+            if (status === 502 || status === 503 || status === 504) {
+                // A proxy or the upstream service did not answer. Never show its HTML page.
+                return {
+                    title: 'Server did not respond',
+                    message: 'The request timed out before the server replied. If you were sending an email, '
+                        + 'check that the SMTP host and port are reachable from the server, then try again.',
+                };
+            }
+            if (status >= 500) {
+                // Our own JSON errors (e.g. a configuration problem) carry a useful message.
+                // Anything else gets the generic text.
+                return {
+                    title: 'Server error',
+                    message: serverMsg || 'Something went wrong on the server. Please try again. If it keeps happening, contact support.',
+                };
+            }
+            return { title: fallbackTitle || 'Request failed', message: serverMsg || `Request failed (HTTP ${status}).` };
+        }
+
+        // Shows the right dialog for a failed response, or ends the session on 401.
+        function handleFailure(response, result, fallbackTitle) {
+            const info = describeFailure(response, result, fallbackTitle);
+            if (info.ended) {
+                endSession(info.message);
+                return info;
+            }
+            showError(info.title, info.message);
+            return info;
+        }
+
+        // Shows the right dialog when the request never got a response (offline, DNS, timeout).
+        function handleNetworkError(error, context) {
+            console.error(context || 'Network error:', error);
+            showError('Connection problem', 'Could not reach the server. Check your connection and try again.');
         }
 
         function hideError() {

@@ -9,6 +9,8 @@ return [
         'version' => $_ENV['APP_VERSION'] ?? '1.0.0',
         'name' => 'DOTK Admin',
         'base_path' => $_ENV['APP_BASE_PATH'] ?? '',
+        'env' => $_ENV['APP_ENV'] ?? 'production',
+        'settings_key' => $_ENV['APP_SETTINGS_KEY'] ?? '',
     ],
     
     'db' => [

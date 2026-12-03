@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Controllers\BookingController;
 use App\Controllers\BookingSettingsController;
 use App\Controllers\PropertyController;
 use App\Models\ModuleSetting;
 use App\Models\User;
+use App\Services\AvailabilityService;
+use App\Services\BookingStatusService;
 use App\Services\JwtService;
 use App\Services\Mailer;
 use App\Services\PrivateStorage;
+use App\Services\RateLimiter;
 use App\Services\SettingsCrypto;
 use DI\Container;
 use Illuminate\Database\Capsule\Manager as Capsule;
@@ -32,6 +36,8 @@ abstract class BookingAppTestCase extends TestCase
     protected JwtService $jwt;
     protected SettingsCrypto $crypto;
     protected string $tempBasePath;
+    /** @var list<array{recipient: string, subject: string, template: string, context: array, html: string}> */
+    protected array $capturedEmails = [];
 
     protected User $superAdmin;
     protected User $admin;
@@ -79,7 +85,8 @@ abstract class BookingAppTestCase extends TestCase
         ?User $user = null,
         ?array $jsonBody = null,
         array $uploadedFiles = [],
-        array $headers = []
+        array $headers = [],
+        ?array $formBody = null
     ): ResponseInterface {
         $factory = new ServerRequestFactory();
         $request = $factory->createServerRequest($method, $path);
@@ -102,6 +109,8 @@ abstract class BookingAppTestCase extends TestCase
                 ->withHeader('Content-Type', 'application/json')
                 ->withBody($stream)
                 ->withParsedBody($jsonBody);
+        } elseif ($formBody !== null) {
+            $request = $request->withParsedBody($formBody);
         }
 
         if (!empty($uploadedFiles)) {
@@ -135,10 +144,52 @@ abstract class BookingAppTestCase extends TestCase
         $container->set('db', $this->capsule);
         $container->set('logger', $logger);
         $container->set('jwt', $this->jwt);
-        $container->set('view', Twig::create(__DIR__ . '/../../templates', ['cache' => false]));
+        $twig = Twig::create(__DIR__ . '/../../templates', ['cache' => false]);
+        $captured = &$this->capturedEmails;
+        $mailer = new class ($this->crypto, $logger, $twig, 'testing', $captured) extends Mailer {
+            /** @var list<array> */
+            private array $sink;
+            private Twig $view;
+
+            public function __construct(
+                SettingsCrypto $crypto,
+                Logger $logger,
+                Twig $twig,
+                string $appEnv,
+                array &$sink
+            ) {
+                parent::__construct($crypto, $logger, $twig, $appEnv);
+                $this->view = $twig;
+                $this->sink = &$sink;
+            }
+
+            public function sendTemplate(
+                string $recipient,
+                string $subject,
+                string $template,
+                array $context = [],
+                array $options = []
+            ): bool {
+                $html = $this->view->fetch($template, $context);
+                $this->sink[] = [
+                    'recipient' => $recipient,
+                    'subject' => $subject,
+                    'template' => $template,
+                    'context' => $context,
+                    'html' => $html,
+                ];
+
+                return true;
+            }
+        };
+
+        $container->set('view', $twig);
         $container->set(SettingsCrypto::class, $this->crypto);
         $container->set(PrivateStorage::class, new PrivateStorage($this->tempBasePath . '/private'));
-        $container->set(Mailer::class, new Mailer($this->crypto, $logger, null, 'testing'));
+        $container->set(RateLimiter::class, new RateLimiter($this->capsule->getConnection()));
+        $container->set(AvailabilityService::class, new AvailabilityService());
+        $container->set(BookingStatusService::class, new BookingStatusService($this->capsule->getConnection()));
+        $container->set(Mailer::class, $mailer);
 
         $container->set(
             PropertyController::class,
@@ -148,7 +199,20 @@ abstract class BookingAppTestCase extends TestCase
             BookingSettingsController::class,
             new BookingSettingsController(
                 $this->crypto,
-                $container->get(Mailer::class),
+                $mailer,
+                $this->capsule->getConnection()
+            )
+        );
+        $container->set(
+            BookingController::class,
+            new BookingController(
+                $container->get(AvailabilityService::class),
+                $container->get(BookingStatusService::class),
+                $container->get(RateLimiter::class),
+                $container->get(PrivateStorage::class),
+                $this->crypto,
+                $mailer,
+                $logger,
                 $this->capsule->getConnection()
             )
         );
@@ -237,7 +301,49 @@ abstract class BookingAppTestCase extends TestCase
             $table->string('purpose', 500)->nullable();
             $table->unsignedInteger('guests_count')->default(1);
             $table->string('status', 30)->default('pending_payment');
+            $table->string('payment_method', 50)->nullable()->default('offline');
+            $table->string('payment_reference', 100)->nullable();
+            $table->string('payment_proof_path', 500)->nullable();
+            $table->dateTime('payment_proof_deleted_at')->nullable();
+            $table->string('id_proof_path', 500)->nullable();
+            $table->dateTime('id_proof_deleted_at')->nullable();
+            $table->dateTime('expires_at')->nullable();
+            $table->string('cancelled_reason', 500)->nullable();
+            $table->unsignedInteger('cancelled_by')->nullable();
+            $table->dateTime('cancelled_at')->nullable();
+            $table->text('refund_note')->nullable();
+            $table->unsignedInteger('verified_by')->nullable();
+            $table->dateTime('verified_at')->nullable();
             $table->timestamps();
+        });
+
+        $schema->create('booking_otps', function (Blueprint $table) {
+            $table->increments('id');
+            $table->string('email', 255);
+            $table->string('code_hash', 255);
+            $table->dateTime('expires_at');
+            $table->unsignedInteger('attempts')->default(0);
+            $table->dateTime('consumed_at')->nullable();
+            $table->string('ip', 45);
+            $table->timestamp('created_at')->nullable();
+        });
+
+        $schema->create('rate_limits', function (Blueprint $table) {
+            $table->increments('id');
+            $table->string('key', 191);
+            $table->unsignedInteger('window_start');
+            $table->unsignedInteger('hits')->default(0);
+            $table->unique(['key', 'window_start'], 'uniq_rate_limits_key_window');
+        });
+
+        $schema->create('booking_events', function (Blueprint $table) {
+            $table->increments('id');
+            $table->unsignedInteger('booking_id');
+            $table->string('from_status', 30)->nullable();
+            $table->string('to_status', 30);
+            $table->unsignedInteger('actor_user_id')->nullable();
+            $table->text('note')->nullable();
+            $table->timestamp('created_at')->nullable();
         });
 
         $schema->create('module_settings', function (Blueprint $table) {

@@ -1,0 +1,352 @@
+{% extends 'layout/base.html.twig' %}
+
+{% block title %}Bookings Management - DOTK Admin{% endblock %}
+
+{% block styles %}
+<style>
+    .stats-row {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 20px;
+        margin-bottom: 25px;
+    }
+
+    .stat-card {
+        background: white;
+        border-radius: 12px;
+        padding: 20px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        text-align: center;
+    }
+
+    .stat-card.warning { border-top: 4px solid #f59e0b; }
+    .stat-card.info { border-top: 4px solid #3b82f6; }
+    .stat-card.success { border-top: 4px solid #10b981; }
+
+    .stat-value {
+        font-size: 2rem;
+        font-weight: 700;
+        color: #1e293b;
+    }
+
+    .stat-label {
+        color: #64748b;
+        font-size: 0.9rem;
+        margin-top: 5px;
+    }
+
+    .filters-row {
+        display: flex;
+        gap: 15px;
+        margin-bottom: 25px;
+        background: white;
+        padding: 20px;
+        border-radius: 12px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        flex-wrap: wrap;
+    }
+
+    .search-box {
+        flex: 1;
+        min-width: 240px;
+        position: relative;
+    }
+
+    .search-box i {
+        position: absolute;
+        left: 15px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #94a3b8;
+    }
+
+    .search-box input {
+        width: 100%;
+        padding: 12px 15px 12px 45px;
+        border: 2px solid #e5e7eb;
+        border-radius: 8px;
+        font-size: 1rem;
+    }
+
+    .filters-row select {
+        padding: 12px 15px;
+        border: 2px solid #e5e7eb;
+        border-radius: 8px;
+        font-size: 1rem;
+        min-width: 170px;
+        background: white;
+    }
+
+    .table-container {
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        overflow-x: auto;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.95rem;
+    }
+
+    thead { background: #f9fafb; }
+
+    th {
+        padding: 12px 14px;
+        text-align: left;
+        font-weight: 600;
+        color: #374151;
+        border-bottom: 2px solid #e5e7eb;
+        font-size: 0.82rem;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    td {
+        padding: 12px 14px;
+        border-bottom: 1px solid #f3f4f6;
+        vertical-align: middle;
+    }
+
+    tbody tr:hover { background: #f9fafb; }
+
+    .loading-row td {
+        text-align: center;
+        padding: 40px;
+        color: #64748b;
+    }
+
+    .booking-ref {
+        font-family: monospace;
+        font-weight: 700;
+        color: #6b21a8;
+        text-decoration: none;
+    }
+
+    .booking-ref:hover { text-decoration: underline; }
+
+    .badge {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        text-transform: uppercase;
+    }
+
+    .badge-warning { background: #fef3c7; color: #92400e; }
+    .badge-info { background: #dbeafe; color: #1e40af; }
+    .badge-success { background: #dcfce7; color: #166534; }
+    .badge-primary { background: #ede9fe; color: #5b21b6; }
+    .badge-danger { background: #fee2e2; color: #991b1b; }
+    .badge-secondary { background: #f1f5f9; color: #475569; }
+
+    .btn-open {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 14px;
+        border-radius: 6px;
+        background: #ede9fe;
+        color: #5b21b6;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 0.85rem;
+    }
+
+    .btn-open:hover { background: #ddd6fe; }
+
+    @media (max-width: 1024px) {
+        .stats-row { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 768px) {
+        .stats-row { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .filters-row { flex-direction: column; }
+        .filters-row select { width: 100%; }
+        .hide-mobile { display: none !important; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container wide">
+    <div class="page-header">
+        <h1><i class="fas fa-calendar-check"></i> Bookings Management</h1>
+        <a href="/admin/dashboard" class="btn-back">
+            <i class="fas fa-arrow-left"></i> Dashboard
+        </a>
+    </div>
+
+    <div class="stats-row">
+        <div class="stat-card">
+            <div class="stat-value" id="totalCount">-</div>
+            <div class="stat-label">Total Bookings</div>
+        </div>
+        <div class="stat-card warning">
+            <div class="stat-value" id="pendingCount">-</div>
+            <div class="stat-label">Pending Payment</div>
+        </div>
+        <div class="stat-card info">
+            <div class="stat-value" id="processingCount">-</div>
+            <div class="stat-label">Processing (To Verify)</div>
+        </div>
+        <div class="stat-card success">
+            <div class="stat-value" id="confirmedCount">-</div>
+            <div class="stat-label">Confirmed</div>
+        </div>
+    </div>
+
+    <div class="filters-row">
+        <div class="search-box">
+            <i class="fas fa-search"></i>
+            <input type="text" id="searchInput" placeholder="Search by reference, guest name, or email..." onkeyup="debounceSearch()">
+        </div>
+        <select id="statusFilter" onchange="loadBookings()">
+            <option value="">All Statuses</option>
+            {% for status in statuses %}
+            <option value="{{ status }}">{{ status|replace({'_': ' '})|title }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Ref</th>
+                    <th>Property</th>
+                    <th>Guest</th>
+                    <th>Dates</th>
+                    <th class="hide-mobile">Amount</th>
+                    <th class="hide-mobile">Payment Ref</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="bookingsBody">
+                <tr class="loading-row">
+                    <td colspan="8"><i class="fas fa-spinner fa-spin"></i> Loading bookings...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let searchTimeout = null;
+
+    document.addEventListener('DOMContentLoaded', function () {
+        loadStats();
+        loadBookings();
+    });
+
+    async function loadStats() {
+        try {
+            const response = await fetch('/admin/api/bookings/stats', {
+                headers: { 'Authorization': `Bearer ${getToken()}` }
+            });
+            if (response.status === 403) {
+                window.location.href = '/admin/dashboard';
+                return;
+            }
+            if (response.ok) {
+                const stats = await response.json();
+                document.getElementById('totalCount').textContent = stats.total || 0;
+                document.getElementById('pendingCount').textContent = stats.pending_payment || 0;
+                document.getElementById('processingCount').textContent = stats.processing || 0;
+                document.getElementById('confirmedCount').textContent = stats.confirmed || 0;
+            }
+        } catch (error) {
+            console.error('Error loading booking stats:', error);
+        }
+    }
+
+    async function loadBookings() {
+        const tbody = document.getElementById('bookingsBody');
+        tbody.innerHTML = '<tr class="loading-row"><td colspan="8"><i class="fas fa-spinner fa-spin"></i> Loading...</td></tr>';
+
+        try {
+            const params = new URLSearchParams();
+            const search = document.getElementById('searchInput').value.trim();
+            const status = document.getElementById('statusFilter').value;
+
+            if (search) params.append('search', search);
+            if (status) params.append('status', status);
+
+            const response = await fetch(`/admin/api/bookings?${params}`, {
+                headers: { 'Authorization': `Bearer ${getToken()}` }
+            });
+
+            if (response.status === 403) {
+                window.location.href = '/admin/dashboard';
+                return;
+            }
+            if (!response.ok) throw new Error('Failed to load bookings');
+
+            const data = await response.json();
+            renderBookings(data.bookings || []);
+        } catch (error) {
+            tbody.innerHTML = '<tr class="loading-row"><td colspan="8">Error loading bookings</td></tr>';
+        }
+    }
+
+    function renderBookings(bookings) {
+        const tbody = document.getElementById('bookingsBody');
+        if (!bookings.length) {
+            tbody.innerHTML = '<tr class="loading-row"><td colspan="8">No bookings found</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = bookings.map(b => `
+            <tr>
+                <td><a class="booking-ref" href="/admin/bookings/${b.id}">${escapeHtml(b.reference)}</a></td>
+                <td>${escapeHtml(b.property_title || '-')}</td>
+                <td>
+                    <div><strong>${escapeHtml(b.guest_name)}</strong></div>
+                    <div style="font-size:0.82rem;color:#64748b;">${escapeHtml(b.phone)}</div>
+                </td>
+                <td>${escapeHtml(b.check_in)} to ${escapeHtml(b.check_out)} (${b.nights}d)</td>
+                <td class="hide-mobile">Rs ${Number(b.total_amount).toLocaleString('en-IN')}</td>
+                <td class="hide-mobile">${escapeHtml(b.payment_reference || '-')}</td>
+                <td><span class="badge ${getBadgeClass(b.status)}">${escapeHtml(b.status_label)}</span></td>
+                <td>
+                    <a class="btn-open" href="/admin/bookings/${b.id}">
+                        Open <i class="fas fa-arrow-right"></i>
+                    </a>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    function getBadgeClass(status) {
+        const map = {
+            pending_payment: 'badge-warning',
+            processing: 'badge-info',
+            confirmed: 'badge-success',
+            completed: 'badge-primary',
+            cancelled: 'badge-danger',
+            expired: 'badge-secondary'
+        };
+        return map[status] || 'badge-secondary';
+    }
+
+    function debounceSearch() {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(loadBookings, 300);
+    }
+
+    function escapeHtml(value) {
+        if (value === null || value === undefined) return '';
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+</script>
+{% endblock %}

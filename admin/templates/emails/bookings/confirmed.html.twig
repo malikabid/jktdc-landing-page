@@ -1,0 +1,23 @@
+{% extends 'emails/bookings/layout.html.twig' %}
+
+{% block title %}Booking Confirmed {{ booking.reference }}{% endblock %}
+{% block header %}Booking Confirmed{% endblock %}
+
+{% block content %}
+<p style="margin:0 0 14px;">Dear {{ booking.guest_name }},</p>
+<p style="margin:0 0 16px;">Your payment has been verified and your booking is now <strong>Confirmed</strong>.</p>
+
+<table role="presentation" width="100%" cellspacing="0" cellpadding="6" style="border:1px solid #e5e7eb;border-radius:6px;margin-bottom:18px;font-size:14px;">
+    <tr><td style="color:#6b7280;width:40%;">Booking Reference</td><td><strong>{{ booking.reference }}</strong></td></tr>
+    <tr><td style="color:#6b7280;">Property</td><td>{{ property.title }} ({{ property.district }})</td></tr>
+    <tr><td style="color:#6b7280;">Address</td><td>{{ property.address }}</td></tr>
+    {% if property.map_url %}
+    <tr><td style="color:#6b7280;">Map</td><td><a href="{{ property.map_url }}">{{ property.map_url }}</a></td></tr>
+    {% endif %}
+    <tr><td style="color:#6b7280;">Check-in</td><td>{{ booking.check_in }}</td></tr>
+    <tr><td style="color:#6b7280;">Check-out</td><td>{{ booking.check_out }}</td></tr>
+    <tr><td style="color:#6b7280;">Total Paid</td><td>Rs {{ booking.total_amount|number_format(2) }}</td></tr>
+</table>
+
+<p style="margin:0;">Please carry your valid photo ID on arrival.</p>
+{% endblock %}

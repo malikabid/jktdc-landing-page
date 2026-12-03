@@ -22,6 +22,9 @@
                 <a href="/admin/properties" class="nav-link" id="navProperties" style="display: none;">
                     <i class="fas fa-building"></i> Properties
                 </a>
+                <a href="/admin/bookings" class="nav-link" id="navBookings" style="display: none;">
+                    <i class="fas fa-calendar-check"></i> Bookings
+                </a>
                 <a href="/admin/booking-settings" class="nav-link" id="navBookingSettings" style="display: none;">
                     <i class="fas fa-cog"></i> Booking Settings
                 </a>
@@ -174,6 +177,8 @@
                     if (role === 'super_admin' || role === 'admin') {
                         const navProperties = document.getElementById('navProperties');
                         if (navProperties) navProperties.style.display = 'inline-flex';
+                        const navBookings = document.getElementById('navBookings');
+                        if (navBookings) navBookings.style.display = 'inline-flex';
                     }
                     if (role === 'super_admin') {
                         const navSettings = document.getElementById('navBookingSettings');

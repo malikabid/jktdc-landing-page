@@ -167,6 +167,21 @@ return function (App $app) {
         ]);
     });
 
+    // Bookings management pages (Admin only via API Bearer auth)
+    $app->get('/bookings', function (Request $request, Response $response) {
+        $view = $this->get('view');
+        return $view->render($response, 'bookings/index.html.twig', [
+            'statuses' => \App\Models\Booking::STATUSES,
+        ]);
+    });
+
+    $app->get('/bookings/{id}', function (Request $request, Response $response, array $args) {
+        $view = $this->get('view');
+        return $view->render($response, 'bookings/show.html.twig', [
+            'bookingId' => $args['id'],
+        ]);
+    });
+
     // Booking settings page (Super Admin only; data loaded via SuperAdmin-protected API)
     $app->get('/booking-settings', function (Request $request, Response $response) {
         $authHeader = $request->getHeaderLine('Authorization');
@@ -271,8 +286,28 @@ return function (App $app) {
         $group->post('/test-email', 'App\Controllers\BookingSettingsController:sendTestEmail');
     })->add('App\Middleware\SuperAdminMiddleware')->add('App\Middleware\AuthMiddleware');
 
+    // Booking management routes (Admin only)
+    $app->group('/api/bookings', function ($group) {
+        $group->get('', 'App\Controllers\BookingController:adminIndex');
+        $group->get('/stats', 'App\Controllers\BookingController:adminStats');
+        $group->get('/{id}', 'App\Controllers\BookingController:adminShow');
+        $group->post('/{id}/verify', 'App\Controllers\BookingController:adminVerify');
+        $group->post('/{id}/cancel', 'App\Controllers\BookingController:adminCancel');
+        $group->get('/{id}/files/{type}', 'App\Controllers\BookingController:adminDownloadFile');
+    })->add('App\Middleware\AdminMiddleware')->add('App\Middleware\AuthMiddleware');
+
     // Public APIs (no auth required)
     $app->get('/api/public/events', 'App\Controllers\EventController:homepage');
     $app->get('/api/public/tenders', 'App\Controllers\TenderController:publicIndex');
     $app->get('/api/public/notifications', 'App\Controllers\NotificationController:publicIndex');
+
+    // Public Booking APIs (no auth required; writes are rate-limited)
+    $app->get('/api/public/booking-config', 'App\Controllers\BookingController:publicConfig');
+    $app->get('/api/public/properties', 'App\Controllers\BookingController:publicProperties');
+    $app->get('/api/public/properties/{id}/availability', 'App\Controllers\BookingController:publicAvailability');
+    $app->get('/api/public/properties/{slug}', 'App\Controllers\BookingController:publicProperty');
+    $app->post('/api/public/bookings/otp', 'App\Controllers\BookingController:requestOtp');
+    $app->post('/api/public/bookings', 'App\Controllers\BookingController:store');
+    $app->post('/api/public/bookings/lookup', 'App\Controllers\BookingController:lookup');
+    $app->post('/api/public/bookings/{ref}/proof', 'App\Controllers\BookingController:uploadProof');
 };

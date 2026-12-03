@@ -96,4 +96,27 @@ return function (ContainerInterface $container) {
             $capsule->getConnection()
         );
     });
+
+    $container->set(\App\Services\AvailabilityService::class, function () {
+        return new \App\Services\AvailabilityService();
+    });
+
+    $container->set(\App\Services\BookingStatusService::class, function () use ($container) {
+        $capsule = $container->get('db');
+        return new \App\Services\BookingStatusService($capsule->getConnection());
+    });
+
+    $container->set(\App\Controllers\BookingController::class, function () use ($container) {
+        $capsule = $container->get('db');
+        return new \App\Controllers\BookingController(
+            $container->get(\App\Services\AvailabilityService::class),
+            $container->get(\App\Services\BookingStatusService::class),
+            $container->get(\App\Services\RateLimiter::class),
+            $container->get(\App\Services\PrivateStorage::class),
+            $container->get(\App\Services\SettingsCrypto::class),
+            $container->get(\App\Services\Mailer::class),
+            $container->get('logger'),
+            $capsule->getConnection()
+        );
+    });
 };

@@ -105,9 +105,44 @@ function handleFlexibleMenu() {
     });
 }
 
+async function maybeInjectBookingNav() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('showBooking') !== '1') {
+        return;
+    }
+
+    try {
+        const res = await fetch('/admin/api/public/booking-config');
+        if (!res.ok) return;
+        const cfg = await res.json();
+        if (!cfg || cfg.module_enabled !== true) return;
+
+        const navbarList = document.querySelector('.navbar-list');
+        if (!navbarList) return;
+
+        const themeParam = params.get('theme');
+        const suffix = themeParam
+            ? `?showBooking=1&theme=${encodeURIComponent(themeParam)}`
+            : '?showBooking=1';
+
+        const li = document.createElement('li');
+        li.innerHTML = `
+            <a href="/properties.html${suffix}">Bookings</a>
+            <ul>
+                <li><a href="/properties.html${suffix}">Browse Properties</a></li>
+                <li><a href="/booking-status.html${suffix}">Check My Booking</a></li>
+            </ul>
+        `;
+        navbarList.appendChild(li);
+    } catch (err) {
+        // Keep nav hidden if booking config cannot be verified
+    }
+}
+
 async function initialize() {
     await loadComponent('/pub/pages/header.html', 'header-placeholder');
     await loadComponent('/pub/pages/footer.html', 'footer-placeholder');
+    await maybeInjectBookingNav();
 
     // Wait for DOM to be ready
     setTimeout(() => {

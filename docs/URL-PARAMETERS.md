@@ -82,6 +82,30 @@ https://yoursite.com/?theme=eggplant&skipComingSoon=true # Combine with other pa
 **Notes:**
 - The query-string parameter is best for single-use bypassing. The cookie is used by site administrators (Go Live) to persist the bypass across requests.
 - Use the "Continue to site" button on the coming-soon page to set a temporary cookie (30 days).
+
+---
+
+### 4. Online Property Booking (`showBooking`)
+
+Gate access to the online property booking pages (`properties.html`, `property.html`, `booking-status.html`) and the corresponding header navigation links.
+
+**Parameter:** `showBooking`
+
+**Values:**
+- `1` — Enables the booking navigation links and renders the booking pages **only when** the server-side `module_enabled` setting (`GET /admin/api/public/booking-config`) is also `true`.
+- Omitted or any other value — Hides the booking navigation links and displays a clean "Online booking is currently not available" state on the booking pages.
+
+**Examples:**
+```
+https://yoursite.com/properties.html?showBooking=1
+https://yoursite.com/property.html?slug=lake-view-hall&showBooking=1
+https://yoursite.com/booking-status.html?showBooking=1
+https://yoursite.com/?theme=purple&showBooking=1
+```
+
+**Notes:**
+- Both `module_enabled === true` (configured by a super-admin in `/admin/booking-settings`) and `?showBooking=1` are required before the booking UI renders.
+- All public booking write APIs (`POST /admin/api/public/bookings/*`) also verify `module_enabled` server-side.
 **Service Cards Content:**
 When enabled, displays 4 cards:
 1. **About Kashmir** - History, culture, and natural beauty

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Property &amp; Booking - Directorate of Tourism Kashmir</title>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap"
+    />
+    <link rel="stylesheet" href="/pub/css/theme.css?v=ad8a8a88" />
+    <link rel="stylesheet" href="/pub/css/style.css?v=ad8a8a88" />
+  </head>
+  <body>
+    <div id="header-placeholder"></div>
+
+    <main class="main-content">
+      <div class="booking-page">
+        <div id="bookingUnavailable" class="booking-unavailable" hidden>
+          <h2>Online Booking Unavailable</h2>
+          <p>Online property booking is not currently available.</p>
+          <a href="/" class="booking-btn" style="margin-top: 16px;">Back to Home</a>
+        </div>
+
+        <div id="bookingMain" hidden>
+          <div class="booking-page__topbar">
+            <div>
+              <a id="backToListLink" href="/properties.html?showBooking=1" class="booking-btn booking-btn--outline">
+                <i class="fas fa-arrow-left"></i> Back to list
+              </a>
+            </div>
+            <div>
+              <strong>Kashmir Tourism</strong>
+            </div>
+          </div>
+
+          <div class="booking-detail" id="propertyDetailLayout">
+            <div>
+              <div class="booking-gallery__main" id="galleryMain"></div>
+              <div class="booking-gallery__thumbs" id="galleryThumbs"></div>
+
+              <div class="booking-info-block">
+                <h1 class="booking-page__title" id="propertyTitle">Loading...</h1>
+                <p class="booking-card__meta" id="propertyMeta" style="margin-top: 6px;"></p>
+                <ul class="booking-amenities" id="propertyAmenities"></ul>
+                <p id="propertyAddress" style="margin-top: 8px; font-weight: 600;"></p>
+                <p id="propertyDescription" style="margin-top: 10px;"></p>
+                <p style="margin-top: 10px;">
+                  <a id="propertyMapLink" href="#" target="_blank" rel="noopener noreferrer" hidden>
+                    <i class="fas fa-map-marker-alt"></i> View location on map
+                  </a>
+                </p>
+                <p class="booking-card__meta" id="stayRules" style="margin-top: 10px;"></p>
+                <div id="blockedDatesInfo" style="margin-top: 14px;"></div>
+              </div>
+            </div>
+
+            <div class="booking-form-card">
+              <h2 style="margin: 0 0 14px; color: var(--accent-color);">Book your dates</h2>
+              <form id="bookingForm">
+                <div class="booking-form__row">
+                  <label for="checkIn">Check-in *</label>
+                  <input type="date" id="checkIn" class="booking-input" required />
+                </div>
+                <div class="booking-form__row">
+                  <label for="checkOut">Check-out *</label>
+                  <input type="date" id="checkOut" class="booking-input" required />
+                </div>
+                <div class="booking-form__row">
+                  <label for="guestName">Your name *</label>
+                  <input type="text" id="guestName" class="booking-input" maxlength="255" required />
+                </div>
+                <div class="booking-form__row">
+                  <label for="guestPhone">Phone *</label>
+                  <input type="tel" id="guestPhone" class="booking-input" maxlength="30" required />
+                </div>
+                <div class="booking-form__row">
+                  <label for="guestEmail">Email *</label>
+                  <input type="email" id="guestEmail" class="booking-input" maxlength="255" required />
+                </div>
+                <div class="booking-form__row">
+                  <label for="guestsCount">Guests count *</label>
+                  <input type="number" id="guestsCount" class="booking-input" min="1" value="1" required />
+                </div>
+                <div class="booking-form__row">
+                  <label for="bookingPurpose">Purpose (optional)</label>
+                  <input type="text" id="bookingPurpose" class="booking-input" maxlength="500" />
+                </div>
+                <div class="booking-form__row">
+                  <label for="idProof">Upload ID proof (PDF, JPG, PNG, max 5MB) *</label>
+                  <input type="file" id="idProof" class="booking-input" accept=".pdf,.jpg,.jpeg,.png" required />
+                </div>
+
+                <div class="booking-form__row">
+                  <button type="button" id="sendOtpBtn" class="booking-btn booking-btn--outline" style="width: 100%;">
+                    Send email code
+                  </button>
+                </div>
+
+                <div class="booking-form__row" id="otpRow" hidden>
+                  <label for="otpCode">Email verification code (6 digits) *</label>
+                  <input type="text" id="otpCode" class="booking-input" maxlength="6" pattern="\d{6}" placeholder="123456" />
+                </div>
+
+                <div class="booking-total-box" id="totalEstimate">
+                  Select check-in and check-out dates to see total.
+                </div>
+
+                <div id="formFeedback" class="booking-alert" hidden></div>
+
+                <button type="submit" id="bookNowBtn" class="booking-btn booking-btn--accent" style="width: 100%;">
+                  Book now
+                </button>
+              </form>
+
+              <div id="bookingConfirmation" hidden></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <div id="footer-placeholder"></div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="/pub/js/theme-switcher.js?v=ad8a8a88"></script>
+    <script src="/pub/js/header.js?v=ad8a8a88"></script>
+    <script src="/pub/js/booking-manager.js?v=ad8a8a88"></script>
+  </body>
+</html>

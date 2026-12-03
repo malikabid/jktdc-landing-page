@@ -51,15 +51,11 @@ class AuthMiddleware
             return $response->withStatus(401)->withHeader('Content-Type', 'application/json');
         }
         
+        // Only token verification may produce a 401. Errors thrown by the handler
+        // (a controller or service failure) must propagate, so they are not reported
+        // to the browser as an expired login.
         try {
             $decoded = $this->jwt->verifyToken($token);
-            
-            // Add user ID to request attributes
-            $request = $request->withAttribute('user_id', $decoded->user_id);
-            $request = $request->withAttribute('user_role', $decoded->role);
-            
-            return $handler->handle($request);
-            
         } catch (\Exception $e) {
             $response = new \Slim\Psr7\Response();
             $response->getBody()->write(json_encode([
@@ -68,5 +64,11 @@ class AuthMiddleware
             ]));
             return $response->withStatus(401)->withHeader('Content-Type', 'application/json');
         }
+
+        // Add user ID to request attributes
+        $request = $request->withAttribute('user_id', $decoded->user_id);
+        $request = $request->withAttribute('user_role', $decoded->role);
+
+        return $handler->handle($request);
     }
 }

@@ -283,8 +283,7 @@
                 headers: { 'Authorization': `Bearer ${getToken()}` }
             });
             if (response.status === 401) {
-                localStorage.removeItem('dotk_admin_token');
-                window.location.href = '/admin/';
+                endSession();
                 return;
             }
             if (response.status === 403) {
@@ -299,7 +298,7 @@
             const data = await response.json();
             renderBooking(data.booking);
         } catch (error) {
-            showError('Network error', 'Could not reach server.');
+            handleNetworkError(error);
         }
     }
 
@@ -385,7 +384,7 @@
             showToast('Confirmed', data.message, 'success');
             renderBooking(data.booking);
         } catch (error) {
-            showError('Network error', 'Could not reach server.');
+            handleNetworkError(error);
         }
     }
 
@@ -418,7 +417,7 @@
             showToast('Cancelled', data.message, 'success');
             renderBooking(data.booking);
         } catch (error) {
-            showError('Network error', 'Could not reach server.');
+            handleNetworkError(error);
         }
     }
 
@@ -437,7 +436,7 @@
             window.open(url, '_blank', 'noopener,noreferrer');
             setTimeout(() => URL.revokeObjectURL(url), 60000);
         } catch (error) {
-            showError('Network error', 'Could not download file.');
+            handleNetworkError(error);
         }
     }
 

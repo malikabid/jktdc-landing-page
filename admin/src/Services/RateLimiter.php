@@ -27,6 +27,9 @@ class RateLimiter
     public const PROOF_UPLOAD_IP_MAX = 10;
     public const PROOF_UPLOAD_IP_WINDOW = 3600;
 
+    public const TEST_EMAIL_USER_MAX = 10;
+    public const TEST_EMAIL_USER_WINDOW = 3600;
+
     private ConnectionInterface $db;
 
     public function __construct(?ConnectionInterface $db = null)

@@ -38,6 +38,8 @@ class ModuleSetting extends Model
     public const KEY_OTP_EXPIRY_MINUTES = 'otp_expiry_minutes';
     public const KEY_OTP_MAX_ATTEMPTS = 'otp_max_attempts';
     public const KEY_ID_PROOF_RETENTION_DAYS = 'id_proof_retention_days';
+    public const KEY_CANCELLED_EXPIRED_ID_RETENTION_DAYS = 'cancelled_expired_id_retention_days';
+    public const KEY_PAYMENT_PROOF_RETENTION_DAYS = 'payment_proof_retention_days';
     public const KEY_GUEST_MIN_LEAD_DAYS = 'guest_min_lead_days';
     public const KEY_SMTP_HOST = 'smtp_host';
     public const KEY_SMTP_PORT = 'smtp_port';
@@ -72,6 +74,8 @@ class ModuleSetting extends Model
         self::KEY_OTP_EXPIRY_MINUTES => '10',
         self::KEY_OTP_MAX_ATTEMPTS => '5',
         self::KEY_ID_PROOF_RETENTION_DAYS => '30',
+        self::KEY_CANCELLED_EXPIRED_ID_RETENTION_DAYS => '15',
+        self::KEY_PAYMENT_PROOF_RETENTION_DAYS => '90',
         self::KEY_GUEST_MIN_LEAD_DAYS => '1',
         self::KEY_SMTP_HOST => '',
         self::KEY_SMTP_PORT => '587',

@@ -181,6 +181,19 @@ abstract class BookingAppTestCase extends TestCase
 
                 return true;
             }
+
+            public function sendTestEmail(string $recipient): bool
+            {
+                $this->sink[] = [
+                    'recipient' => $recipient,
+                    'subject' => 'Kashmir Tourism Booking Module - Test Email',
+                    'template' => 'test-email',
+                    'context' => [],
+                    'html' => '<p>Test email</p>',
+                ];
+
+                return true;
+            }
         };
 
         $container->set('view', $twig);
@@ -200,7 +213,8 @@ abstract class BookingAppTestCase extends TestCase
             new BookingSettingsController(
                 $this->crypto,
                 $mailer,
-                $this->capsule->getConnection()
+                $this->capsule->getConnection(),
+                $container->get(RateLimiter::class)
             )
         );
         $container->set(

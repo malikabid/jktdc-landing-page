@@ -53,13 +53,15 @@ final class BookingSettingsAccessAndValidationTest extends BookingAppTestCase
         $this->assertStringContainsString('smtp_password', $html);
     }
 
-    public function testSuperAdminCanViewAll19KeysWithoutSecretValues(): void
+    public function testSuperAdminCanViewAll21KeysWithoutSecretValues(): void
     {
         $res = $this->request('GET', '/api/booking-settings', $this->superAdmin);
         $this->assertSame(200, $res->getStatusCode());
 
         $data = $this->decodeJson($res);
-        $this->assertCount(19, $data['settings']);
+        $this->assertCount(21, $data['settings']);
+        $this->assertSame('15', $data['settings']['cancelled_expired_id_retention_days']['value']);
+        $this->assertSame('90', $data['settings']['payment_proof_retention_days']['value']);
         $this->assertFalse($data['settings']['bank_account_number']['is_set']);
         $this->assertFalse($data['settings']['smtp_password']['is_set']);
         $this->assertSame('', $data['settings']['bank_account_number']['value']);
@@ -76,6 +78,8 @@ final class BookingSettingsAccessAndValidationTest extends BookingAppTestCase
                 'otp_expiry_minutes' => 0,
                 'otp_max_attempts' => 25,
                 'id_proof_retention_days' => 500,
+                'cancelled_expired_id_retention_days' => 0,
+                'payment_proof_retention_days' => 500,
                 'guest_min_lead_days' => 45,
                 'smtp_encryption' => 'rot13',
                 'mail_from_address' => 'not-an-email',
@@ -89,6 +93,8 @@ final class BookingSettingsAccessAndValidationTest extends BookingAppTestCase
         $this->assertArrayHasKey('otp_expiry_minutes', $data['errors']);
         $this->assertArrayHasKey('otp_max_attempts', $data['errors']);
         $this->assertArrayHasKey('id_proof_retention_days', $data['errors']);
+        $this->assertArrayHasKey('cancelled_expired_id_retention_days', $data['errors']);
+        $this->assertArrayHasKey('payment_proof_retention_days', $data['errors']);
         $this->assertArrayHasKey('guest_min_lead_days', $data['errors']);
         $this->assertArrayHasKey('smtp_encryption', $data['errors']);
         $this->assertArrayHasKey('mail_from_address', $data['errors']);
@@ -129,6 +135,8 @@ final class BookingSettingsAccessAndValidationTest extends BookingAppTestCase
                 'otp_expiry_minutes' => 15,
                 'otp_max_attempts' => 3,
                 'id_proof_retention_days' => 45,
+                'cancelled_expired_id_retention_days' => 20,
+                'payment_proof_retention_days' => 120,
                 'guest_min_lead_days' => 2,
                 'smtp_host' => 'smtp.example.gov.in',
                 'smtp_port' => 465,
@@ -193,5 +201,21 @@ final class BookingSettingsAccessAndValidationTest extends BookingAppTestCase
         $this->assertNotNull($clearedAudit);
         $this->assertSame(SettingsAudit::ACTION_CLEARED, $clearedAudit->action);
         $this->assertSame($this->superAdmin->id, $clearedAudit->actor_user_id);
+    }
+
+    public function testSendTestEmailEnforcesRateLimit(): void
+    {
+        for ($i = 0; $i < \App\Services\RateLimiter::TEST_EMAIL_USER_MAX; $i++) {
+            $res = $this->request('POST', '/api/booking-settings/test-email', $this->superAdmin, [
+                'recipient' => 'check@example.com',
+            ]);
+            $this->assertSame(200, $res->getStatusCode());
+        }
+
+        $blocked = $this->request('POST', '/api/booking-settings/test-email', $this->superAdmin, [
+            'recipient' => 'check@example.com',
+        ]);
+        $this->assertSame(429, $blocked->getStatusCode());
+        $this->assertNotEmpty($blocked->getHeaderLine('Retry-After'));
     }
 }

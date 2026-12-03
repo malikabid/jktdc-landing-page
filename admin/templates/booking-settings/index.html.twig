@@ -167,10 +167,25 @@
                         <p class="help-text">{{ bounds.otp_max_attempts[0] }}–{{ bounds.otp_max_attempts[1] }} attempts</p>
                     </div>
                     <div class="form-group">
-                        <label class="form-label" for="id_proof_retention_days">ID Retention (Days)</label>
+                        <label class="form-label" for="id_proof_retention_days">Completed ID Retention (Days)</label>
                         <input type="number" class="form-control" id="id_proof_retention_days"
                                min="{{ bounds.id_proof_retention_days[0] }}" max="{{ bounds.id_proof_retention_days[1] }}" required>
                         <p class="help-text">{{ bounds.id_proof_retention_days[0] }}–{{ bounds.id_proof_retention_days[1] }} days after check-out</p>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="cancelled_expired_id_retention_days">Cancelled / Expired ID Retention (Days)</label>
+                        <input type="number" class="form-control" id="cancelled_expired_id_retention_days"
+                               min="{{ bounds.cancelled_expired_id_retention_days[0] }}" max="{{ bounds.cancelled_expired_id_retention_days[1] }}" required>
+                        <p class="help-text">{{ bounds.cancelled_expired_id_retention_days[0] }}–{{ bounds.cancelled_expired_id_retention_days[1] }} days after cancellation or expiry</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="payment_proof_retention_days">Payment Proof Retention (Days)</label>
+                        <input type="number" class="form-control" id="payment_proof_retention_days"
+                               min="{{ bounds.payment_proof_retention_days[0] }}" max="{{ bounds.payment_proof_retention_days[1] }}" required>
+                        <p class="help-text">{{ bounds.payment_proof_retention_days[0] }}–{{ bounds.payment_proof_retention_days[1] }} days after check-out (completed) or status change (cancelled/expired)</p>
                     </div>
                 </div>
             </div>
@@ -330,6 +345,8 @@
         'otp_expiry_minutes',
         'otp_max_attempts',
         'id_proof_retention_days',
+        'cancelled_expired_id_retention_days',
+        'payment_proof_retention_days',
         'guest_min_lead_days',
         'smtp_host',
         'smtp_port',

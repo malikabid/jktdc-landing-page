@@ -26,6 +26,8 @@ class ModuleSettingsSeeder extends AbstractSeed
             ['key' => 'otp_expiry_minutes', 'value' => '10', 'is_secret' => 0],
             ['key' => 'otp_max_attempts', 'value' => '5', 'is_secret' => 0],
             ['key' => 'id_proof_retention_days', 'value' => '30', 'is_secret' => 0],
+            ['key' => 'cancelled_expired_id_retention_days', 'value' => '15', 'is_secret' => 0],
+            ['key' => 'payment_proof_retention_days', 'value' => '90', 'is_secret' => 0],
             ['key' => 'guest_min_lead_days', 'value' => '1', 'is_secret' => 0],
             ['key' => 'smtp_host', 'value' => '', 'is_secret' => 0],
             ['key' => 'smtp_port', 'value' => '587', 'is_secret' => 0],

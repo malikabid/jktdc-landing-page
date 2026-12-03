@@ -8,6 +8,7 @@ use App\Models\ModuleSetting;
 use App\Models\SettingsAudit;
 use App\Models\User;
 use App\Services\Mailer;
+use App\Services\RateLimiter;
 use App\Services\SettingsCrypto;
 use Carbon\Carbon;
 use Illuminate\Database\Capsule\Manager as Capsule;
@@ -23,6 +24,8 @@ class BookingSettingsController
         ModuleSetting::KEY_OTP_EXPIRY_MINUTES => [1, 60],
         ModuleSetting::KEY_OTP_MAX_ATTEMPTS => [1, 20],
         ModuleSetting::KEY_ID_PROOF_RETENTION_DAYS => [1, 365],
+        ModuleSetting::KEY_CANCELLED_EXPIRED_ID_RETENTION_DAYS => [1, 365],
+        ModuleSetting::KEY_PAYMENT_PROOF_RETENTION_DAYS => [1, 365],
         ModuleSetting::KEY_GUEST_MIN_LEAD_DAYS => [1, 30],
         ModuleSetting::KEY_SMTP_PORT => [1, 65535],
     ];
@@ -45,15 +48,18 @@ class BookingSettingsController
     private SettingsCrypto $crypto;
     private Mailer $mailer;
     private ConnectionInterface $db;
+    private RateLimiter $rateLimiter;
 
     public function __construct(
         SettingsCrypto $crypto,
         Mailer $mailer,
-        ?ConnectionInterface $db = null
+        ?ConnectionInterface $db = null,
+        ?RateLimiter $rateLimiter = null
     ) {
         $this->crypto = $crypto;
         $this->mailer = $mailer;
         $this->db = $db ?? Capsule::connection();
+        $this->rateLimiter = $rateLimiter ?? new RateLimiter($this->db);
     }
 
     public function index(Request $request, Response $response): Response
@@ -237,15 +243,29 @@ class BookingSettingsController
     {
         $data = (array) ($request->getParsedBody() ?? []);
         $recipient = trim((string) ($data['recipient'] ?? ''));
+        $userId = $request->getAttribute('user_id');
 
         if ($recipient === '') {
-            $userId = $request->getAttribute('user_id');
             $user = $userId ? User::find($userId) : null;
             $recipient = trim((string) ($user?->email ?? ''));
         }
 
         if ($recipient === '' || !filter_var($recipient, FILTER_VALIDATE_EMAIL)) {
             return $this->json($response, ['error' => 'A valid recipient email address is required.'], 400);
+        }
+
+        $rateKey = RateLimiter::key('test_email_user', (string) ($userId ?? $recipient));
+        $limit = $this->rateLimiter->attempt(
+            $rateKey,
+            RateLimiter::TEST_EMAIL_USER_MAX,
+            RateLimiter::TEST_EMAIL_USER_WINDOW
+        );
+        if (!$limit['allowed']) {
+            return $this->json(
+                $response,
+                ['error' => 'Too many test emails sent recently. Please try again later.'],
+                429
+            )->withHeader('Retry-After', (string) $limit['retry_after']);
         }
 
         try {

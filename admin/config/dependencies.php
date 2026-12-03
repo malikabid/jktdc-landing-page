@@ -93,7 +93,8 @@ return function (ContainerInterface $container) {
         return new \App\Controllers\BookingSettingsController(
             $container->get(\App\Services\SettingsCrypto::class),
             $container->get(\App\Services\Mailer::class),
-            $capsule->getConnection()
+            $capsule->getConnection(),
+            $container->get(\App\Services\RateLimiter::class)
         );
     });
 

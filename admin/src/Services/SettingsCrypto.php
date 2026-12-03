@@ -16,6 +16,14 @@ class SettingsCrypto
 
     public function __construct(?string $encodedKey = null)
     {
+        // Without the sodium extension the SODIUM_* constants are undefined and every
+        // encrypt or decrypt call would fail with a fatal error. Report it clearly instead.
+        if (!extension_loaded('sodium')) {
+            throw new SettingsKeyException(
+                'The PHP sodium extension is not enabled on this server. Enable it, then try again.'
+            );
+        }
+
         $raw = $encodedKey ?? (string) ($_ENV['APP_SETTINGS_KEY'] ?? '');
         $this->rawKey = $this->parseKey($raw);
     }

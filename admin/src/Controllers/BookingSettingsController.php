@@ -135,8 +135,8 @@ class BookingSettingsController
     private function encryptionKeyError(Response $response, SettingsKeyException $e): Response
     {
         return $this->json($response, [
-            'error' => 'Settings could not be encrypted or decrypted on the server. '
-                . 'Check that APP_SETTINGS_KEY is set correctly in admin/.env. ('
+            'error' => 'Settings could not be encrypted or decrypted on the server. Check that APP_SETTINGS_KEY '
+                . 'is set correctly in admin/.env and that PHP\'s sodium extension is enabled. ('
                 . $e->getMessage() . ')',
         ], 500);
     }

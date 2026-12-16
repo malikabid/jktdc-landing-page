@@ -105,44 +105,55 @@ function handleFlexibleMenu() {
     });
 }
 
-async function maybeInjectBookingNav() {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('showBooking') !== '1') {
-        return;
-    }
-
+async function fetchBookingConfig() {
     try {
         const res = await fetch('/admin/api/public/booking-config');
-        if (!res.ok) return;
-        const cfg = await res.json();
-        if (!cfg || cfg.module_enabled !== true) return;
-
-        const navbarList = document.querySelector('.navbar-list');
-        if (!navbarList) return;
-
-        const themeParam = params.get('theme');
-        const suffix = themeParam
-            ? `?showBooking=1&theme=${encodeURIComponent(themeParam)}`
-            : '?showBooking=1';
-
-        const li = document.createElement('li');
-        li.innerHTML = `
-            <a href="/properties.html${suffix}">Bookings</a>
-            <ul>
-                <li><a href="/properties.html${suffix}">Browse Properties</a></li>
-                <li><a href="/booking-status.html${suffix}">Check My Booking</a></li>
-            </ul>
-        `;
-        navbarList.appendChild(li);
+        if (!res.ok) return null;
+        return await res.json();
     } catch (err) {
-        // Keep nav hidden if booking config cannot be verified
+        return null;
     }
+}
+
+function maybeInjectBookingNav(cfg) {
+    if (!cfg || cfg.module_enabled !== true) return;
+
+    const navbarList = document.querySelector('.navbar-list');
+    if (!navbarList) return;
+
+    const themeParam = new URLSearchParams(window.location.search).get('theme');
+    const suffix = themeParam
+        ? `?theme=${encodeURIComponent(themeParam)}`
+        : '';
+
+    const li = document.createElement('li');
+    li.innerHTML = `
+        <a href="/properties.html${suffix}">Bookings</a>
+        <ul>
+            <li><a href="/properties.html${suffix}">Browse Properties</a></li>
+            <li><a href="/booking-status.html${suffix}">Check My Booking</a></li>
+        </ul>
+    `;
+    navbarList.appendChild(li);
+}
+
+// Dev Mode notice: shown on every page while the setting is on.
+function maybeShowDevModeBanner(cfg) {
+    if (!cfg || cfg.dev_mode !== true) return;
+
+    const banner = document.createElement('div');
+    banner.className = 'dev-mode-banner';
+    banner.setAttribute('role', 'alert');
+    banner.textContent = 'DEV MODE IS ON. Bookings and payments made on this site are NOT VALID.';
+    document.body.prepend(banner);
 }
 
 async function initialize() {
     await loadComponent('/pub/pages/header.html', 'header-placeholder');
     await loadComponent('/pub/pages/footer.html', 'footer-placeholder');
-    await maybeInjectBookingNav();
+    const bookingConfig = await fetchBookingConfig();
+    maybeInjectBookingNav(bookingConfig);
+    maybeShowDevModeBanner(bookingConfig);
 
     // Wait for DOM to be ready
     setTimeout(() => {

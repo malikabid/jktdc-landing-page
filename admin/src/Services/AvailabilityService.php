@@ -116,7 +116,7 @@ class AvailabilityService
         $maintenanceDays = max(0, (int) $property->maintenance_days);
         $reqEndWithBuffer = $checkOut->copy()->addDays($maintenanceDays);
 
-        $holdingBookings = Booking::where('property_id', $property->id)
+        $holdingBookings = Booking::live()->where('property_id', $property->id)
             ->holdingDatesAt(Carbon::now())
             ->where('check_in', '<', $reqEndWithBuffer->format('Y-m-d'))
             ->get(['id', 'check_in', 'check_out', 'status']);
@@ -133,7 +133,7 @@ class AvailabilityService
 
         // Completed bookings release stay dates, but still enforce post-checkout maintenance buffer.
         if ($maintenanceDays > 0) {
-            $completedWithTail = Booking::where('property_id', $property->id)
+            $completedWithTail = Booking::live()->where('property_id', $property->id)
                 ->where('status', Booking::STATUS_COMPLETED)
                 ->where('check_out', '<', $checkOut->format('Y-m-d'))
                 ->where('check_out', '>', $checkIn->copy()->subDays($maintenanceDays)->format('Y-m-d'))
@@ -184,7 +184,7 @@ class AvailabilityService
             ];
         }
 
-        $bookings = Booking::where('property_id', $property->id)
+        $bookings = Booking::live()->where('property_id', $property->id)
             ->holdingDatesAt(Carbon::now())
             ->where('check_in', '<=', $toStr)
             ->orderBy('check_in')
@@ -214,7 +214,7 @@ class AvailabilityService
         }
 
         if ($maintenanceDays > 0) {
-            $completed = Booking::where('property_id', $property->id)
+            $completed = Booking::live()->where('property_id', $property->id)
                 ->where('status', Booking::STATUS_COMPLETED)
                 ->where('check_out', '<=', $toStr)
                 ->where('check_out', '>', $from->copy()->subDays($maintenanceDays)->format('Y-m-d'))

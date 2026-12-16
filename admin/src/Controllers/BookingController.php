@@ -148,6 +148,9 @@ class BookingController
         ]);
     }
 
+    /** Fixed OTP used when Dev Mode is on. Never valid for a real booking. */
+    public const DEV_MODE_OTP_CODE = '123456';
+
     public function requestOtp(Request $request, Response $response): Response
     {
         if (!$this->isModuleEnabled()) {
@@ -180,7 +183,10 @@ class BookingController
         }
 
         $expiryMinutes = max(1, ModuleSetting::getInt(ModuleSetting::KEY_OTP_EXPIRY_MINUTES, 10));
-        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $devMode = ModuleSetting::getBool(ModuleSetting::KEY_DEV_MODE, false);
+        $code = $devMode
+            ? self::DEV_MODE_OTP_CODE
+            : str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $now = Carbon::now();
 
         BookingOtp::forEmail($email)
@@ -196,6 +202,16 @@ class BookingController
             'ip' => $ip,
             'created_at' => $now,
         ]);
+
+        if ($devMode) {
+            // Dev Mode: no email is sent; the fixed code above is the only valid OTP.
+            return $this->json($response, [
+                'success' => true,
+                'dev_mode' => true,
+                'message' => 'Dev Mode is on. No email was sent; use the fixed Dev Mode verification code.',
+                'expires_in_minutes' => $expiryMinutes,
+            ]);
+        }
 
         try {
             $this->mailer->sendTemplate(
@@ -385,6 +401,7 @@ class BookingController
                     'purpose' => $purpose !== '' ? $purpose : null,
                     'guests_count' => $guestsCount,
                     'payment_method' => Booking::PAYMENT_METHOD_OFFLINE,
+                    'is_test' => ModuleSetting::getBool(ModuleSetting::KEY_DEV_MODE, false),
                     'id_proof_path' => $storedIdProofPath,
                     'expires_at' => $now->copy()->addHours($holdHours),
                 ]);
@@ -423,7 +440,8 @@ class BookingController
                 'property' => $this->emailPropertyData($property),
                 'payment_instructions' => $paymentInstructions,
                 'expires_at_display' => $booking->expires_at?->format('d M Y, h:i A') ?? '',
-            ]
+            ],
+            $booking
         );
 
         return $this->json($response, [
@@ -432,6 +450,7 @@ class BookingController
             'booking' => $booking->toPublicArray(),
             'payment_instructions' => $paymentInstructions,
             'email_sent' => $emailSent,
+            'dev_mode' => (bool) $booking->is_test,
         ], 201);
     }
 
@@ -538,7 +557,8 @@ class BookingController
             [
                 'booking' => $this->emailBookingData($booking),
                 'property' => $this->emailPropertyData($booking->property),
-            ]
+            ],
+            $booking
         );
 
         return $this->json($response, [
@@ -612,6 +632,13 @@ class BookingController
             $query->where('property_id', (int) $params['property_id']);
         }
 
+        // test=only shows Dev Mode test bookings; test=exclude hides them. Default shows both.
+        if (($params['test'] ?? '') === 'only') {
+            $query->testOnly();
+        } elseif (($params['test'] ?? '') === 'exclude') {
+            $query->live();
+        }
+
         if (!empty($params['search'])) {
             $search = trim((string) $params['search']);
             $query->where(function ($q) use ($search) {
@@ -633,13 +660,14 @@ class BookingController
     public function adminStats(Request $request, Response $response): Response
     {
         return $this->json($response, [
-            'total' => Booking::count(),
-            'pending_payment' => Booking::where('status', Booking::STATUS_PENDING_PAYMENT)->count(),
-            'processing' => Booking::where('status', Booking::STATUS_PROCESSING)->count(),
-            'confirmed' => Booking::where('status', Booking::STATUS_CONFIRMED)->count(),
-            'completed' => Booking::where('status', Booking::STATUS_COMPLETED)->count(),
-            'cancelled' => Booking::where('status', Booking::STATUS_CANCELLED)->count(),
-            'expired' => Booking::where('status', Booking::STATUS_EXPIRED)->count(),
+            'total' => Booking::live()->count(),
+            'pending_payment' => Booking::live()->where('status', Booking::STATUS_PENDING_PAYMENT)->count(),
+            'processing' => Booking::live()->where('status', Booking::STATUS_PROCESSING)->count(),
+            'confirmed' => Booking::live()->where('status', Booking::STATUS_CONFIRMED)->count(),
+            'completed' => Booking::live()->where('status', Booking::STATUS_COMPLETED)->count(),
+            'cancelled' => Booking::live()->where('status', Booking::STATUS_CANCELLED)->count(),
+            'expired' => Booking::live()->where('status', Booking::STATUS_EXPIRED)->count(),
+            'test' => Booking::testOnly()->count(),
         ]);
     }
 
@@ -689,7 +717,8 @@ class BookingController
             [
                 'booking' => $this->emailBookingData($booking),
                 'property' => $this->emailPropertyData($booking->property),
-            ]
+            ],
+            $booking
         );
 
         $booking->load(['property', 'events.actor', 'verifiedByUser', 'cancelledByUser']);
@@ -738,7 +767,8 @@ class BookingController
             [
                 'booking' => $this->emailBookingData($booking),
                 'property' => $this->emailPropertyData($booking->property),
-            ]
+            ],
+            $booking
         );
 
         $booking->load(['property', 'events.actor', 'verifiedByUser', 'cancelledByUser']);
@@ -815,8 +845,18 @@ class BookingController
         ];
     }
 
-    private function sendBookingEmail(string $recipient, string $subject, string $template, array $context): bool
-    {
+    private function sendBookingEmail(
+        string $recipient,
+        string $subject,
+        string $template,
+        array $context,
+        ?Booking $booking = null
+    ): bool {
+        // Dev Mode test bookings never send guest email.
+        if ($booking !== null && $booking->is_test) {
+            return false;
+        }
+
         try {
             return $this->mailer->sendTemplate($recipient, $subject, $template, $context);
         } catch (RuntimeException $e) {
@@ -863,6 +903,7 @@ class BookingController
         return [
             'id' => $booking->id,
             'reference' => $booking->reference,
+            'is_test' => (bool) $booking->is_test,
             'property_id' => (int) $booking->property_id,
             'property_title' => $booking->property?->title,
             'guest_name' => $booking->guest_name,
@@ -884,6 +925,7 @@ class BookingController
         return [
             'id' => $booking->id,
             'reference' => $booking->reference,
+            'is_test' => (bool) $booking->is_test,
             'property_id' => (int) $booking->property_id,
             'property_title' => $booking->property?->title,
             'property_district' => $booking->property?->district,

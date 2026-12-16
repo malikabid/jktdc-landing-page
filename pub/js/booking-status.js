@@ -12,20 +12,12 @@ class BookingStatusManager {
   buildQuerySuffix() {
     const current = this.getQueryParams();
     const out = new URLSearchParams();
-    if (current.get('showBooking') === '1') out.set('showBooking', '1');
     if (current.get('theme')) out.set('theme', current.get('theme'));
     const qs = out.toString();
     return qs ? `?${qs}` : '';
   }
 
   async init() {
-    const params = this.getQueryParams();
-    if (params.get('showBooking') !== '1') {
-      document.getElementById('bookingMain').hidden = true;
-      document.getElementById('bookingUnavailable').hidden = false;
-      return;
-    }
-
     try {
       const cfgRes = await fetch('/admin/api/public/booking-config');
       if (!cfgRes.ok) {

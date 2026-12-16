@@ -13,7 +13,6 @@ class BookingManager {
   buildQuerySuffix(extraParams = {}) {
     const current = this.getQueryParams();
     const out = new URLSearchParams();
-    if (current.get('showBooking') === '1') out.set('showBooking', '1');
     if (current.get('theme')) out.set('theme', current.get('theme'));
     Object.entries(extraParams).forEach(([k, v]) => {
       if (v !== undefined && v !== null && v !== '') out.set(k, String(v));
@@ -24,10 +23,6 @@ class BookingManager {
 
   async init() {
     const params = this.getQueryParams();
-    if (params.get('showBooking') !== '1') {
-      this.showUnavailable();
-      return;
-    }
 
     try {
       const cfgRes = await fetch('/admin/api/public/booking-config');
@@ -160,19 +155,26 @@ class BookingManager {
     }
 
     const leadDays = this.config?.guest_min_lead_days ?? 1;
-    const minDate = new Date();
-    minDate.setDate(minDate.getDate() + leadDays);
-    const minStr = minDate.toISOString().split('T')[0];
+    const today = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const toYmd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const firstDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + leadDays);
+    const lastDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + (p.advanceBookingDays || 90));
 
-    const maxDate = new Date();
-    maxDate.setDate(maxDate.getDate() + (p.advanceBookingDays || 90));
-    const maxStr = maxDate.toISOString().split('T')[0];
-
-    const checkInInput = document.getElementById('checkIn');
-    const checkOutInput = document.getElementById('checkOut');
-    checkInInput.min = minStr;
-    checkInInput.max = maxStr;
-    checkOutInput.min = minStr;
+    if (p.isAvailable) {
+      this.calendar = new BookingCalendar({
+        container: document.getElementById('bookingCalendar'),
+        checkInInput: document.getElementById('checkIn'),
+        checkOutInput: document.getElementById('checkOut'),
+        hintEl: document.getElementById('dateHint'),
+        blockedRanges: ranges,
+        firstDate: toYmd(firstDate),
+        lastDate: toYmd(lastDate),
+        minStayDays: p.minStayDays,
+        maxStayDays: p.maxStayDays,
+        maintenanceDays: p.maintenanceDays,
+      });
+    }
 
     const guestsInput = document.getElementById('guestsCount');
     guestsInput.max = p.capacity;
@@ -240,7 +242,11 @@ class BookingManager {
         this.showFormMessage(data.error || 'Could not send verification code.', true);
       } else {
         document.getElementById('otpRow').hidden = false;
-        this.showFormMessage(`Verification code sent to ${email}. Valid for ${data.expires_in_minutes || 10} minutes.`);
+        if (data.dev_mode) {
+          this.showFormMessage('Dev Mode is on: no email was sent. Enter the Dev Mode verification code. Bookings are not valid.');
+        } else {
+          this.showFormMessage(`Verification code sent to ${email}. Valid for ${data.expires_in_minutes || 10} minutes.`);
+        }
       }
     } catch (err) {
       this.showFormMessage('Network error while sending verification code.', true);
@@ -262,6 +268,11 @@ class BookingManager {
     const idFile = document.getElementById('idProof').files[0];
     if (!idFile) {
       this.showFormMessage('Please upload your ID proof (PDF, JPG, or PNG).', true);
+      return;
+    }
+
+    if (!document.getElementById('checkIn').value || !document.getElementById('checkOut').value) {
+      this.showFormMessage('Please select your check-in and check-out dates on the calendar.', true);
       return;
     }
 

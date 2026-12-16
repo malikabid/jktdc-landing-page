@@ -183,6 +183,7 @@
                 <div class="detail-header">
                     <div class="detail-ref" id="refHeader">-</div>
                     <span class="badge" id="statusBadge">-</span>
+                    <span class="badge badge-danger" id="testBadge" hidden>TEST: Dev Mode booking, not valid</span>
                 </div>
 
                 <div class="info-grid">
@@ -304,6 +305,7 @@
 
     function renderBooking(b) {
         document.getElementById('refHeader').textContent = b.reference;
+        document.getElementById('testBadge').hidden = !b.is_test;
         const badge = document.getElementById('statusBadge');
         badge.textContent = b.status_label;
         badge.className = `badge ${getBadgeClass(b.status)}`;

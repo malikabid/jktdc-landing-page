@@ -139,6 +139,14 @@
                             <label for="module_enabled">Enable online booking module site-wide</label>
                         </div>
                     </div>
+                    <div class="form-group full-width">
+                        <label class="form-label">Dev Mode</label>
+                        <div class="checkbox-inline">
+                            <input type="checkbox" id="dev_mode" name="dev_mode">
+                            <label for="dev_mode">Enable Dev Mode (testing only)</label>
+                        </div>
+                        <p class="help-text"><strong>While on:</strong> the booking email OTP is the fixed code <code>123456</code>, no OTP email is sent, and every public page shows a notice that bookings are not valid. Use it only for testing; turn it off before real guests book.</p>
+                    </div>
                     <div class="form-group">
                         <label class="form-label" for="guest_min_lead_days">Guest Min Lead Days</label>
                         <input type="number" class="form-control" id="guest_min_lead_days"
@@ -382,6 +390,7 @@
 
             document.getElementById('module_enabled').checked = settings.module_enabled?.value === 'true';
             document.getElementById('offline_payment_enabled').checked = settings.offline_payment_enabled?.value === 'true';
+            document.getElementById('dev_mode').checked = settings.dev_mode?.value === 'true';
 
             TEXT_KEYS.forEach((key) => {
                 const el = document.getElementById(key);
@@ -440,6 +449,7 @@
         const settingsPayload = {
             module_enabled: document.getElementById('module_enabled').checked,
             offline_payment_enabled: document.getElementById('offline_payment_enabled').checked,
+            dev_mode: document.getElementById('dev_mode').checked,
             bank_account_number: document.getElementById('bank_account_number').value,
             smtp_password: document.getElementById('smtp_password').value
         };

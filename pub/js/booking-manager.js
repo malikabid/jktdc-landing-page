@@ -143,7 +143,8 @@ class BookingManager {
     if (!p.isAvailable) {
       blockedEl.innerHTML = `<div class="booking-alert booking-alert--error">This property is currently unavailable${p.unavailableReason ? ': ' + this.escapeHtml(p.unavailableReason) : '.'}</div>`;
       document.getElementById('bookingForm').querySelectorAll('input, button').forEach(el => { el.disabled = true; });
-    } else if (ranges.length > 0) {
+    } else if (this.config?.dev_mode === true && ranges.length > 0) {
+      // The raw blocked-range list is a Dev Mode aid. Production guests see only the calendar.
       blockedEl.innerHTML = `
         <strong>Unavailable Dates:</strong>
         <ul class="booking-blocked-list">
@@ -151,7 +152,7 @@ class BookingManager {
         </ul>
       `;
     } else {
-      blockedEl.innerHTML = '<div class="booking-card__meta">No upcoming blocked dates.</div>';
+      blockedEl.innerHTML = '';
     }
 
     const leadDays = this.config?.guest_min_lead_days ?? 1;

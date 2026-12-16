@@ -3402,11 +3402,11 @@ aside .quick-booking-card {
 
 .booking-calendar__day--unavailable,
 .booking-calendar__day:disabled {
-  color: var(--text-dark);
-  opacity: 0.35;
+  color: var(--calendar-unavailable-text);
   text-decoration: line-through;
   cursor: not-allowed;
-  background: var(--background);
+  background: var(--calendar-unavailable-bg);
+  border-color: var(--calendar-unavailable-border);
 }
 
 .booking-calendar__day--outside {
@@ -3421,12 +3421,12 @@ aside .quick-booking-card {
 
 .booking-calendar__swatch {
   display: inline-block;
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   border-radius: 3px;
   margin: 0 4px 0 10px;
   vertical-align: middle;
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--calendar-unavailable-border);
 }
 
 .booking-calendar__swatch--available {
@@ -3434,6 +3434,10 @@ aside .quick-booking-card {
 }
 
 .booking-calendar__swatch--unavailable {
-  background: var(--background);
-  opacity: 0.35;
+  background: var(--calendar-unavailable-bg);
+}
+
+.booking-calendar__legend {
+  color: var(--text-dark);
+  font-weight: 600;
 }

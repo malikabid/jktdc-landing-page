@@ -18,6 +18,8 @@ class BookingStatusManager {
   }
 
   async init() {
+    const params = this.getQueryParams();
+
     try {
       const cfgRes = await fetch('/admin/api/public/booking-config');
       if (!cfgRes.ok) {

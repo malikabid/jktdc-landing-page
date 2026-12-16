@@ -170,36 +170,23 @@ class BookingStatusManager {
     btn.disabled = true;
     btn.textContent = 'Sending...';
 
-    const formData = new FormData();
-    formData.append('email', this.currentLookup.email);
-    formData.append('payment_reference', utr);
-    if (file) {
-      formData.append('payment_proof', file);
-    }
+    const result = await submitBookingPaymentProof({
+      reference: this.currentLookup.reference,
+      email: this.currentLookup.email,
+      utr,
+      file,
+    });
 
-    try {
-      const res = await fetch(`/admin/api/public/bookings/${encodeURIComponent(this.currentLookup.reference)}/proof`, {
-        method: 'POST',
-        body: formData
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        feedback.className = 'booking-alert booking-alert--error';
-        feedback.textContent = data.error || 'Failed to upload payment proof.';
-        feedback.hidden = false;
-        btn.disabled = false;
-        btn.textContent = 'Send';
-        return;
-      }
-
-      await this.lookupBooking();
-    } catch (err) {
+    if (!result.ok) {
       feedback.className = 'booking-alert booking-alert--error';
-      feedback.textContent = 'Network error while uploading payment proof.';
+      feedback.textContent = result.error;
       feedback.hidden = false;
       btn.disabled = false;
       btn.textContent = 'Send';
+      return;
     }
+
+    await this.lookupBooking();
   }
 
   escapeHtml(value) {

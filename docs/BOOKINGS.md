@@ -18,6 +18,13 @@ Public booking pages live under `pub/pages/` (served cleanly via `.htaccess` rew
 | `/property.html?slug=<slug>` | `pub/pages/property.html` | Property details, gallery, availability rules, email OTP, and booking form |
 | `/booking-status.html` | `pub/pages/booking-status.html` | Reference + email lookup and offline payment UTR/screenshot upload |
 
+### Payment Proof Upload
+Offline payment proof (UTR and optional screenshot) can be sent in two places, both using `pub/js/booking-proof.js` and `POST /admin/api/public/bookings/{ref}/proof`:
+- **On the booking confirmation** (property page), right after the booking is created while it is pending payment. The guest's email is read from the booking form and sent in the request body, never in the URL.
+- **On the status page** (`booking-status.html`), after the guest looks up their booking with reference and email.
+
+The endpoint accepts proof only while the booking is `pending_payment`. Once accepted, the booking moves to processing and the form is no longer shown.
+
 ### Booking Calendar (property page)
 The date picker in `pub/js/booking-calendar.js` shows one month at a time and disables any date the guest cannot book, using the same availability ranges as the server:
 - **Check-in** is disabled inside a booked, blackout, or maintenance range, and outside the lead-time or advance window.

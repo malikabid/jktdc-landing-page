@@ -317,16 +317,33 @@ class BookingManager {
     const pay = data.payment_instructions;
     const statusUrl = `/booking-status.html${this.buildQuerySuffix({ ref: b.reference })}`;
 
+    const proofHtml = pay && b.status === 'pending_payment' ? `
+      <form id="confirmProofForm" class="booking-proof-form" style="margin-top:12px;">
+        <p style="margin-bottom:10px;font-weight:600;">Already paid? Upload your payment proof:</p>
+        <div class="booking-form__row">
+          <label for="confirmUtr">UTR / Payment Reference *</label>
+          <input type="text" class="booking-input" id="confirmUtr" required maxlength="100" placeholder="Enter transaction UTR or reference">
+        </div>
+        <div class="booking-form__row">
+          <label for="confirmProofFile">Payment Screenshot / Receipt (Optional, PDF/JPG/PNG)</label>
+          <input type="file" class="booking-input" id="confirmProofFile" accept=".pdf,.jpg,.jpeg,.png">
+        </div>
+        <div id="confirmProofFeedback" class="booking-alert" hidden></div>
+        <button type="submit" class="booking-btn" id="confirmProofBtn" style="width:100%;">Send payment proof</button>
+      </form>
+    ` : '';
+
     const paymentHtml = pay ? `
       <div class="booking-payment-box">
         <strong>Offline Payment Instructions</strong>
-        <p style="margin:6px 0;">Pay <strong>Rs ${Number(b.totalAmount).toLocaleString('en-IN')}</strong> before hold expiry, then upload your UTR / screenshot on the booking status page.</p>
+        <p style="margin:6px 0;">Pay <strong>Rs ${Number(b.totalAmount).toLocaleString('en-IN')}</strong> before hold expiry, then send your UTR and screenshot below.</p>
         <div><strong>Account Name:</strong> ${this.escapeHtml(pay.bank_account_name)}</div>
         <div><strong>Bank:</strong> ${this.escapeHtml(pay.bank_name)}</div>
         <div><strong>Account Number:</strong> ${this.escapeHtml(pay.bank_account_number)}</div>
         <div><strong>IFSC:</strong> ${this.escapeHtml(pay.bank_ifsc)}</div>
         <div><strong>UPI ID:</strong> ${this.escapeHtml(pay.upi_id)}</div>
       </div>
+      ${proofHtml}
     ` : '';
 
     document.getElementById('bookingForm').hidden = true;
@@ -341,8 +358,51 @@ class BookingManager {
       <div><strong>Total:</strong> Rs ${Number(b.totalAmount).toLocaleString('en-IN')}</div>
       ${paymentHtml}
       <a class="booking-btn" style="width:100%;margin-top:10px;" href="${this.escapeHtml(statusUrl)}">
-        Upload Payment Proof / Check Status
+        Check Booking Status
       </a>
+    `;
+
+    const proofForm = document.getElementById('confirmProofForm');
+    if (proofForm) {
+      proofForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        this.submitConfirmationProof(b.reference);
+      });
+    }
+  }
+
+  async submitConfirmationProof(reference) {
+    const feedback = document.getElementById('confirmProofFeedback');
+    const btn = document.getElementById('confirmProofBtn');
+    const utr = document.getElementById('confirmUtr').value.trim();
+    const file = document.getElementById('confirmProofFile').files[0];
+    const email = document.getElementById('guestEmail').value.trim();
+
+    if (!utr) {
+      feedback.className = 'booking-alert booking-alert--error';
+      feedback.textContent = 'Please enter your UTR or payment reference.';
+      feedback.hidden = false;
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Sending...';
+
+    const result = await submitBookingPaymentProof({ reference, email, utr, file });
+
+    if (!result.ok) {
+      feedback.className = 'booking-alert booking-alert--error';
+      feedback.textContent = result.error;
+      feedback.hidden = false;
+      btn.disabled = false;
+      btn.textContent = 'Send payment proof';
+      return;
+    }
+
+    document.getElementById('confirmProofForm').outerHTML = `
+      <div class="booking-alert booking-alert--success">
+        Payment proof received. We will verify it and confirm your booking by email.
+      </div>
     `;
   }
 

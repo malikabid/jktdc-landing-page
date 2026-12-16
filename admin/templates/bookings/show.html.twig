@@ -237,6 +237,34 @@
         gap: 10px;
     }
 
+    .confirm-checks {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin: 0 0 18px;
+    }
+
+    .confirm-checks label {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 600;
+        color: #1e293b;
+        cursor: pointer;
+    }
+
+    .confirm-checks input[type="checkbox"] {
+        width: 18px;
+        height: 18px;
+        margin: 0;
+    }
+
+    #confirmOk:disabled {
+        background: #cbd5e1 !important;
+        color: #64748b !important;
+        cursor: not-allowed;
+    }
+
     .confirm-actions button {
         flex: 0 0 auto;
         width: auto;
@@ -381,6 +409,7 @@
     <div class="overlay__panel">
         <h3 id="confirmTitle" style="margin: 0;"></h3>
         <p id="confirmMessage" class="confirm-message"></p>
+        <div id="confirmChecks" class="confirm-checks" hidden></div>
         <div class="confirm-actions">
             <button type="button" class="btn-file" id="confirmNo">Cancel</button>
             <button type="button" class="btn-verify" id="confirmOk">Confirm</button>
@@ -401,15 +430,35 @@
     // ---- Custom confirm popup (replaces window.confirm) ----
     let confirmResolver = null;
 
-    function askConfirm({ title, message, danger = false }) {
+    function askConfirm({ title, message, danger = false, checks = [] }) {
         return new Promise((resolve) => {
             confirmResolver = resolve;
             document.getElementById('confirmTitle').textContent = title;
             document.getElementById('confirmMessage').textContent = message;
             const ok = document.getElementById('confirmOk');
             ok.className = danger ? 'btn-cancel' : 'btn-verify';
+
+            // Optional checkboxes: Confirm stays disabled until every box is ticked.
+            const box = document.getElementById('confirmChecks');
+            box.innerHTML = '';
+            const boxes = checks.map((check) => {
+                const label = document.createElement('label');
+                const input = document.createElement('input');
+                input.type = 'checkbox';
+                label.appendChild(input);
+                label.appendChild(document.createTextNode(' ' + check.label));
+                box.appendChild(label);
+                return input;
+            });
+            box.hidden = boxes.length === 0;
+            const syncConfirm = () => {
+                ok.disabled = boxes.some((input) => !input.checked);
+            };
+            boxes.forEach((input) => input.addEventListener('change', syncConfirm));
+            syncConfirm();
+
             document.getElementById('confirmDialog').hidden = false;
-            ok.focus();
+            (boxes[0] || ok).focus();
         });
     }
 
@@ -579,6 +628,10 @@
         const confirmed = await askConfirm({
             title: 'Verify payment',
             message: 'Verify payment and confirm this booking?',
+            checks: [
+                { label: 'ID proof verified' },
+                { label: 'Payment verified' },
+            ],
         });
         if (!confirmed) return;
         const btn = document.getElementById('verifyBtn');

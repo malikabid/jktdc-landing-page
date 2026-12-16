@@ -143,13 +143,13 @@ final class DevModeTest extends BookingAppTestCase
         $this->assertTrue((bool) Booking::where('email', $email)->first()->is_test);
     }
 
-    public function testTestBookingDoesNotBlockDatesForRealGuests(): void
+    public function testTestBookingBlocksDatesForRealGuests(): void
     {
         $this->setModuleSetting(ModuleSetting::KEY_MODULE_ENABLED, 'true');
         $this->setModuleSetting(ModuleSetting::KEY_OFFLINE_PAYMENT_ENABLED, 'false');
         $property = $this->setUpBookableProperty();
 
-        // Test booking in Dev Mode holds the dates...
+        // Test booking in Dev Mode holds the dates, like a real booking.
         $this->setModuleSetting(ModuleSetting::KEY_DEV_MODE, 'true');
         $this->request('POST', '/api/public/bookings/otp', null, ['email' => 'tester@example.com']);
         $this->assertSame(
@@ -157,12 +157,12 @@ final class DevModeTest extends BookingAppTestCase
             $this->submitBooking($property, 'tester@example.com', BookingController::DEV_MODE_OTP_CODE)->getStatusCode()
         );
 
-        // ...but a real guest can still book the same dates once Dev Mode is off.
+        // A real guest cannot book the same dates while the test booking holds them.
         $this->setModuleSetting(ModuleSetting::KEY_DEV_MODE, 'false');
         $realEmail = 'real.guest@example.com';
         $this->request('POST', '/api/public/bookings/otp', null, ['email' => $realEmail]);
         $realOtp = $this->capturedEmails[0]['context']['otp_code'];
-        $this->assertSame(201, $this->submitBooking($property, $realEmail, $realOtp)->getStatusCode());
+        $this->assertSame(409, $this->submitBooking($property, $realEmail, $realOtp)->getStatusCode());
     }
 
     public function testTestBookingsAreExcludedFromStatsAndFilterable(): void

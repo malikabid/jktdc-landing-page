@@ -28,7 +28,7 @@ The calendar is a guide. The server (`AvailabilityService::assertBookable`) stil
 
 ### Dev Mode Test Bookings
 While `dev_mode` is on (super-admin only, see Section 3), every booking created is stored with `is_test = true`. Test bookings are invalid and exist only for testing:
-- They never block dates in availability checks, for real guests or other test bookings.
+- They block dates in availability checks and on the booking calendar, exactly like real bookings, so a test booking that is confirmed holds its dates.
 - They send no guest email (booking received, payment proof, confirmed, cancelled).
 - They are excluded from admin stats and shown with a TEST badge. The admin Bookings list accepts `?test=only` or `?test=exclude`.
 - They follow the normal lifecycle and retention rules, so their uploads are deleted on the usual schedule.

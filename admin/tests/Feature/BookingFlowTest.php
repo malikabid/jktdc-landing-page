@@ -75,6 +75,7 @@ final class BookingFlowTest extends BookingAppTestCase
             'hold_hours',
             'otp_expiry_minutes',
             'guest_min_lead_days',
+            'dev_mode',
         ], array_keys($cfg));
         $this->assertFalse($cfg['module_enabled']);
         $this->assertStringNotContainsString('9988776655', (string) $cfgRes->getBody());

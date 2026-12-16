@@ -15,8 +15,8 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap"
     />
-    <link rel="stylesheet" href="/pub/css/theme.css?v=ad8a8a88" />
-    <link rel="stylesheet" href="/pub/css/style.css?v=ad8a8a88" />
+    <link rel="stylesheet" href="/pub/css/theme.css?v=6a390d2c" />
+    <link rel="stylesheet" href="/pub/css/style.css?v=6a390d2c" />
   </head>
   <body>
     <div id="header-placeholder"></div>
@@ -32,7 +32,7 @@
         <div id="bookingMain" hidden>
           <div class="booking-page__topbar">
             <div>
-              <a id="backToListLink" href="/properties.html?showBooking=1" class="booking-btn booking-btn--outline">
+              <a id="backToListLink" href="/properties.html" class="booking-btn booking-btn--outline">
                 <i class="fas fa-arrow-left"></i> Back to list
               </a>
             </div>
@@ -66,12 +66,11 @@
               <h2 style="margin: 0 0 14px; color: var(--accent-color);">Book your dates</h2>
               <form id="bookingForm">
                 <div class="booking-form__row">
-                  <label for="checkIn">Check-in *</label>
-                  <input type="date" id="checkIn" class="booking-input" required />
-                </div>
-                <div class="booking-form__row">
-                  <label for="checkOut">Check-out *</label>
-                  <input type="date" id="checkOut" class="booking-input" required />
+                  <span class="booking-form__label">Dates *</span>
+                  <div id="bookingCalendar" class="booking-calendar"></div>
+                  <p class="booking-card__meta" id="dateHint" aria-live="polite"></p>
+                  <input type="hidden" id="checkIn" />
+                  <input type="hidden" id="checkOut" />
                 </div>
                 <div class="booking-form__row">
                   <label for="guestName">Your name *</label>
@@ -130,8 +129,10 @@
     <div id="footer-placeholder"></div>
 
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <script src="/pub/js/theme-switcher.js?v=ad8a8a88"></script>
-    <script src="/pub/js/header.js?v=ad8a8a88"></script>
-    <script src="/pub/js/booking-manager.js?v=ad8a8a88"></script>
+    <script src="/pub/js/theme-switcher.js?v=6a390d2c"></script>
+    <script src="/pub/js/header.js?v=6a390d2c"></script>
+    <script src="/pub/js/booking-calendar.js"></script>
+    <script src="/pub/js/booking-proof.js"></script>
+    <script src="/pub/js/booking-manager.js?v=6a390d2c"></script>
   </body>
 </html>

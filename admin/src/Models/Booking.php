@@ -28,6 +28,7 @@ class Booking extends Model
         'purpose',
         'guests_count',
         'status',
+        'is_test',
         'payment_method',
         'payment_reference',
         'payment_proof_path',
@@ -46,6 +47,7 @@ class Booking extends Model
     protected $casts = [
         'property_id' => 'integer',
         'check_in' => 'date',
+        'is_test' => 'boolean',
         'check_out' => 'date',
         'nights' => 'integer',
         'price_per_day' => 'float',
@@ -102,6 +104,18 @@ class Booking extends Model
     public function verifiedByUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'verified_by');
+    }
+
+    /** Bookings made in Dev Mode. They are invalid and never count for real guests. */
+    public function scopeTestOnly(Builder $query): Builder
+    {
+        return $query->where('is_test', true);
+    }
+
+    /** Real bookings only: excludes Dev Mode test bookings. */
+    public function scopeLive(Builder $query): Builder
+    {
+        return $query->where('is_test', false);
     }
 
     public function scopeHoldingDates(Builder $query): Builder

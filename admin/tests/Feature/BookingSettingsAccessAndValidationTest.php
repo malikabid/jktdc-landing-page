@@ -53,13 +53,13 @@ final class BookingSettingsAccessAndValidationTest extends BookingAppTestCase
         $this->assertStringContainsString('smtp_password', $html);
     }
 
-    public function testSuperAdminCanViewAll21KeysWithoutSecretValues(): void
+    public function testSuperAdminCanViewAll22KeysWithoutSecretValues(): void
     {
         $res = $this->request('GET', '/api/booking-settings', $this->superAdmin);
         $this->assertSame(200, $res->getStatusCode());
 
         $data = $this->decodeJson($res);
-        $this->assertCount(21, $data['settings']);
+        $this->assertCount(22, $data['settings']);
         $this->assertSame('15', $data['settings']['cancelled_expired_id_retention_days']['value']);
         $this->assertSame('90', $data['settings']['payment_proof_retention_days']['value']);
         $this->assertFalse($data['settings']['bank_account_number']['is_set']);

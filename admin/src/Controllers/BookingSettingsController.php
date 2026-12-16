@@ -36,6 +36,7 @@ class BookingSettingsController
     private const BOOLEAN_KEYS = [
         ModuleSetting::KEY_MODULE_ENABLED,
         ModuleSetting::KEY_OFFLINE_PAYMENT_ENABLED,
+        ModuleSetting::KEY_DEV_MODE,
     ];
 
     private const BANK_AND_UPI_KEYS = [

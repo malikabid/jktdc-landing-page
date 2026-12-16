@@ -315,6 +315,7 @@ abstract class BookingAppTestCase extends TestCase
             $table->string('purpose', 500)->nullable();
             $table->unsignedInteger('guests_count')->default(1);
             $table->string('status', 30)->default('pending_payment');
+            $table->boolean('is_test')->default(false);
             $table->string('payment_method', 50)->nullable()->default('offline');
             $table->string('payment_reference', 100)->nullable();
             $table->string('payment_proof_path', 500)->nullable();

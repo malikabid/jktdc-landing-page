@@ -42,6 +42,7 @@ While `dev_mode` is on (super-admin only, see Section 3), every booking created 
 - They send no guest email (booking received, payment proof, confirmed, cancelled).
 - They are excluded from admin stats and shown with a TEST badge. The admin Bookings list accepts `?test=only` or `?test=exclude`.
 - They follow the normal lifecycle and retention rules, so their uploads are deleted on the usual schedule.
+- The notice appears only on `properties.html`, `property.html`, and `booking-status.html`, and only while Dev Mode is on. Its text is the `dev_mode_banner_text` setting (default: "DEV MODE IS ON. Bookings and payments made on this site are NOT VALID."). The text must be non-empty, at most 200 characters, and contain no `<` or `>`. The banner inserts it as plain text.
 
 ### SMTP Debug Errors (test email only)
 The `smtp_debug_errors` setting (super-admin only, default off) makes a failed **Send Test Email** on `/admin/booking-settings` return a `details` object with the exception class, PHPMailer's `error_info`, and the SMTP reply code (when there is one). The settings page shows these as plain text. Rules:
@@ -82,7 +83,7 @@ All status changes go through `App\Services\BookingStatusService::transition()`,
 
 ## 3. Module Settings Reference
 
-Settings are stored in `module_settings`, seeded by `ModuleSettingsSeeder` (23 keys), and editable only by `super_admin` via `/admin/booking-settings`. Secret values (`bank_account_number`, `smtp_password`) are encrypted with AES-256-GCM (`App\Services\SettingsCrypto`) using `APP_SETTINGS_KEY` from `admin/.env`. Changes write audit rows (excluding secret values) to `settings_audit`.
+Settings are stored in `module_settings`, seeded by `ModuleSettingsSeeder` (24 keys), and editable only by `super_admin` via `/admin/booking-settings`. Secret values (`bank_account_number`, `smtp_password`) are encrypted with AES-256-GCM (`App\Services\SettingsCrypto`) using `APP_SETTINGS_KEY` from `admin/.env`. Changes write audit rows (excluding secret values) to `settings_audit`.
 
 | Key | Default | Bounds / Rule | Notes |
 | --- | --- | --- | --- |
@@ -109,7 +110,7 @@ Settings are stored in `module_settings`, seeded by `ModuleSettingsSeeder` (23 k
 | `mail_from_address` | `""` | valid email address | Sender address used by `Mailer` |
 | `mail_from_name` | `Kashmir Tourism` | string | Sender display name |
 
-Public config endpoint `GET /admin/api/public/booking-config` exposes **only** `module_enabled`, `offline_payment_enabled`, `hold_hours`, `otp_expiry_minutes`, `guest_min_lead_days`, and `dev_mode` (the last one drives the public Dev Mode notice). Bank, UPI, SMTP, and retention settings are never exposed before OTP verification + booking creation (and SMTP/retention never at all).
+Public config endpoint `GET /admin/api/public/booking-config` exposes **only** `module_enabled`, `offline_payment_enabled`, `hold_hours`, `otp_expiry_minutes`, `guest_min_lead_days`, `dev_mode`, and `dev_mode_banner_text` (the last two drive the public Dev Mode notice). Bank, UPI, SMTP, and retention settings are never exposed before OTP verification + booking creation (and SMTP/retention never at all).
 
 ---
 

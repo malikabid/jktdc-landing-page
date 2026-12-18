@@ -39,6 +39,7 @@ class BookingSettingsController
         ModuleSetting::KEY_OFFLINE_PAYMENT_ENABLED,
         ModuleSetting::KEY_DEV_MODE,
         ModuleSetting::KEY_SMTP_DEBUG_ERRORS,
+        ModuleSetting::KEY_DEV_MODE_SEND_EMAIL,
     ];
 
     private const BANK_AND_UPI_KEYS = [
@@ -217,6 +218,23 @@ class BookingSettingsController
             }
         }
 
+        // Dev emails only make sense with Dev Mode on. Turning Dev Mode off clears them.
+        $devModeOn = ($effectiveValues[ModuleSetting::KEY_DEV_MODE] ?? 'false') === 'true';
+        $sendEmailOn = ($effectiveValues[ModuleSetting::KEY_DEV_MODE_SEND_EMAIL] ?? 'false') === 'true';
+        if (!$devModeOn && $sendEmailOn) {
+            $requestedEmail = $input[ModuleSetting::KEY_DEV_MODE_SEND_EMAIL] ?? null;
+            if ($requestedEmail !== null && $this->parseBool($requestedEmail) === true) {
+                $errors[ModuleSetting::KEY_DEV_MODE_SEND_EMAIL] = 'Turn on Dev Mode before enabling dev emails.';
+            } else {
+                $effectiveValues[ModuleSetting::KEY_DEV_MODE_SEND_EMAIL] = 'false';
+                $pendingChanges[ModuleSetting::KEY_DEV_MODE_SEND_EMAIL] = [
+                    'value' => 'false',
+                    'is_secret' => false,
+                    'action' => SettingsAudit::ACTION_SET,
+                ];
+            }
+        }
+
         $offlineEnabled = ($effectiveValues[ModuleSetting::KEY_OFFLINE_PAYMENT_ENABLED] ?? 'false') === 'true';
         if ($offlineEnabled) {
             $missingBankFields = [];
@@ -359,7 +377,8 @@ class BookingSettingsController
                 return ['error' => 'Dev Mode banner text is required.'];
             }
             if (mb_strlen($strVal) > ModuleSetting::DEV_MODE_BANNER_TEXT_MAX_LENGTH) {
-                return ['error' => 'Dev Mode banner text must be ' . ModuleSetting::DEV_MODE_BANNER_TEXT_MAX_LENGTH . ' characters or less.'];
+                $max = ModuleSetting::DEV_MODE_BANNER_TEXT_MAX_LENGTH;
+                return ['error' => "Dev Mode banner text must be {$max} characters or less."];
             }
             if (preg_match('/[<>]/', $strVal)) {
                 return ['error' => 'Dev Mode banner text must be plain text (no < or > characters).'];

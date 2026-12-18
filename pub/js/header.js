@@ -137,14 +137,23 @@ function maybeInjectBookingNav(cfg) {
     navbarList.appendChild(li);
 }
 
-// Dev Mode notice: shown on every page while the setting is on.
-function maybeShowDevModeBanner(cfg) {
+// Dev Mode notice: shown only on the booking pages while the setting is on.
+const DEV_MODE_BANNER_PAGE_PATTERN = /\/(properties|property|booking-status)\.html$/;
+const DEV_MODE_BANNER_DEFAULT_TEXT = 'DEV MODE IS ON. Bookings and payments made on this site are NOT VALID.';
+
+function isDevModeBannerPage(pathname) {
+    return DEV_MODE_BANNER_PAGE_PATTERN.test(pathname || '');
+}
+
+function maybeShowDevModeBanner(cfg, pathname = window.location.pathname) {
     if (!cfg || cfg.dev_mode !== true) return;
+    if (!isDevModeBannerPage(pathname)) return;
 
     const banner = document.createElement('div');
     banner.className = 'dev-mode-banner';
     banner.setAttribute('role', 'alert');
-    banner.textContent = 'DEV MODE IS ON. Bookings and payments made on this site are NOT VALID.';
+    // textContent keeps the admin-set text as plain text.
+    banner.textContent = (cfg.dev_mode_banner_text || '').trim() || DEV_MODE_BANNER_DEFAULT_TEXT;
     document.body.prepend(banner);
 }
 

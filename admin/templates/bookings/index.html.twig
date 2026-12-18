@@ -203,6 +203,11 @@
             <i class="fas fa-search"></i>
             <input type="text" id="searchInput" placeholder="Search by reference, guest name, or email..." onkeyup="debounceSearch()">
         </div>
+        <select id="testFilter" onchange="loadBookings()">
+            <option value="">All Bookings</option>
+            <option value="exclude">Real bookings only</option>
+            <option value="only">Dev Mode test bookings only</option>
+        </select>
         <select id="statusFilter" onchange="loadBookings()">
             <option value="">All Statuses</option>
             {% for status in statuses %}
@@ -276,6 +281,8 @@
 
             if (search) params.append('search', search);
             if (status) params.append('status', status);
+            const testMode = document.getElementById('testFilter').value;
+            if (testMode) params.append('test', testMode);
 
             const response = await fetch(`/admin/api/bookings?${params}`, {
                 headers: { 'Authorization': `Bearer ${getToken()}` }
@@ -303,7 +310,7 @@
 
         tbody.innerHTML = bookings.map(b => `
             <tr>
-                <td><a class="booking-ref" href="/admin/bookings/${b.id}">${escapeHtml(b.reference)}</a></td>
+                <td><a class="booking-ref" href="/admin/bookings/${b.id}">${escapeHtml(b.reference)}</a>${b.is_test ? ' <span class="badge badge-danger" title="Made in Dev Mode. Not a valid booking.">TEST</span>' : ''}</td>
                 <td>${escapeHtml(b.property_title || '-')}</td>
                 <td>
                     <div><strong>${escapeHtml(b.guest_name)}</strong></div>

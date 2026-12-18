@@ -2,7 +2,7 @@
 
 This document describes the Online Booking Module for DOTK properties (marriage halls and tourist huts), covering architecture, status lifecycle, configuration settings, automated maintenance, security/rate-limiting caveats, concurrency testing, and production rollout.
 
-For query-string behavior (`?showBooking=1`), see [URL-PARAMETERS.md](URL-PARAMETERS.md).
+Visibility is controlled only by the site-wide setting in `/admin/booking-settings`; see [URL-PARAMETERS.md](URL-PARAMETERS.md).
 
 ---
 
@@ -10,14 +10,44 @@ For query-string behavior (`?showBooking=1`), see [URL-PARAMETERS.md](URL-PARAME
 
 ### Public Pages (Flag-Gated)
 Public booking pages live under `pub/pages/` (served cleanly via `.htaccess` rewrites) and are **hidden** unless both conditions hold:
-1. The URL includes `?showBooking=1`.
-2. `module_settings.module_enabled` is `true` (checked dynamically via `GET /admin/api/public/booking-config`).
+`module_settings.module_enabled` is `true` (checked dynamically via `GET /admin/api/public/booking-config`). No URL parameter is needed.
 
 | Public Route | Backing File | Purpose |
 | --- | --- | --- |
-| `/properties.html?showBooking=1` | `pub/pages/properties.html` | Published property directory with district and type filters |
-| `/property.html?slug=<slug>&showBooking=1` | `pub/pages/property.html` | Property details, gallery, availability rules, email OTP, and booking form |
-| `/booking-status.html?showBooking=1` | `pub/pages/booking-status.html` | Reference + email lookup and offline payment UTR/screenshot upload |
+| `/properties.html` | `pub/pages/properties.html` | Published property directory with district and type filters |
+| `/property.html?slug=<slug>` | `pub/pages/property.html` | Property details, gallery, availability rules, email OTP, and booking form |
+| `/booking-status.html` | `pub/pages/booking-status.html` | Reference + email lookup and offline payment UTR/screenshot upload |
+
+### Admin Booking Detail Popups
+On `/admin/bookings/{id}`, ID and payment proofs open in an in-page overlay (images and PDFs, with a Download link). Verify and Cancel ask for confirmation in a custom popup instead of the browser's `confirm()`.
+
+### Payment Proof Upload
+Offline payment proof (UTR and optional screenshot) can be sent in two places, both using `pub/js/booking-proof.js` and `POST /admin/api/public/bookings/{ref}/proof`:
+- **On the booking confirmation** (property page), right after the booking is created while it is pending payment. The guest's email is read from the booking form and sent in the request body, never in the URL.
+- **On the status page** (`booking-status.html`), after the guest looks up their booking with reference and email.
+
+The endpoint accepts proof only while the booking is `pending_payment`. Once accepted, the booking moves to processing and the form is no longer shown.
+
+### Booking Calendar (property page)
+The date picker in `pub/js/booking-calendar.js` shows one month at a time and disables any date the guest cannot book, using the same availability ranges as the server:
+- **Check-in** is disabled inside a booked, blackout, or maintenance range, and outside the lead-time or advance window.
+- **Check-out** is enabled only when the stay length is within the property's min and max stay, every night before it is free, and no booking or blackout starts inside the maintenance buffer after it.
+- Selecting a blocked date does nothing. Clicking a date on or before the chosen check-in starts a new selection.
+
+The calendar is a guide. The server (`AvailabilityService::assertBookable`) still checks every booking, so a stale page fails safely with an error. The calendar writes to the hidden `checkIn` and `checkOut` fields, which the booking form submits.
+
+### Dev Mode Test Bookings
+While `dev_mode` is on (super-admin only, see Section 3), every booking created is stored with `is_test = true`. Test bookings are invalid and exist only for testing:
+- They block dates in availability checks and on the booking calendar, exactly like real bookings, so a test booking that is confirmed holds its dates.
+- They send no guest email (booking received, payment proof, confirmed, cancelled).
+- They are excluded from admin stats and shown with a TEST badge. The admin Bookings list accepts `?test=only` or `?test=exclude`.
+- They follow the normal lifecycle and retention rules, so their uploads are deleted on the usual schedule.
+
+### SMTP Debug Errors (test email only)
+The `smtp_debug_errors` setting (super-admin only, default off) makes a failed **Send Test Email** on `/admin/booking-settings` return a `details` object with the exception class, PHPMailer's `error_info`, and the SMTP reply code (when there is one). The settings page shows these as plain text. Rules:
+- The details go only in that one HTTP response. They are never logged, and guest booking emails never return them.
+- The SMTP password is never included. SMTP debug transcripts (`SMTPDebug`) stay off, because they would print the AUTH exchange.
+- Turn the setting off when done. It is off by default.
 
 ### Admin UI & Access Control (RBAC)
 All admin API endpoints require a valid JWT (`AuthMiddleware`). Role enforcement is split across three roles:
@@ -52,7 +82,7 @@ All status changes go through `App\Services\BookingStatusService::transition()`,
 
 ## 3. Module Settings Reference
 
-Settings are stored in `module_settings`, seeded by `ModuleSettingsSeeder` (21 keys), and editable only by `super_admin` via `/admin/booking-settings`. Secret values (`bank_account_number`, `smtp_password`) are encrypted with AES-256-GCM (`App\Services\SettingsCrypto`) using `APP_SETTINGS_KEY` from `admin/.env`. Changes write audit rows (excluding secret values) to `settings_audit`.
+Settings are stored in `module_settings`, seeded by `ModuleSettingsSeeder` (23 keys), and editable only by `super_admin` via `/admin/booking-settings`. Secret values (`bank_account_number`, `smtp_password`) are encrypted with AES-256-GCM (`App\Services\SettingsCrypto`) using `APP_SETTINGS_KEY` from `admin/.env`. Changes write audit rows (excluding secret values) to `settings_audit`.
 
 | Key | Default | Bounds / Rule | Notes |
 | --- | --- | --- | --- |
@@ -66,6 +96,7 @@ Settings are stored in `module_settings`, seeded by `ModuleSettingsSeeder` (21 k
 | `hold_hours` | `24` | integer `1..168` | Hold duration before `pending_payment` expires |
 | `otp_expiry_minutes` | `10` | integer `1..60` | Email OTP validity window |
 | `otp_max_attempts` | `5` | integer `1..20` | Failed verification tries before OTP locks |
+| `dev_mode` | `false` | `true` / `false` | **Testing only.** While `true`, the booking OTP is the fixed code `123456`, no OTP email is sent, and every page shows a notice that bookings are not valid. Works on every environment, including production, so keep it off on the live site. |
 | `id_proof_retention_days` | `30` | integer `1..365` | Days after `check_out` before `completed` booking ID file deletion |
 | `cancelled_expired_id_retention_days` | `15` | integer `1..365` | Days after entering `cancelled`/`expired` (from `booking_events`, falling back to `updated_at`) before ID file deletion |
 | `payment_proof_retention_days` | `90` | integer `1..365` | Days after `check_out` (`completed`) or entering `cancelled`/`expired` before payment screenshot deletion |
@@ -78,7 +109,7 @@ Settings are stored in `module_settings`, seeded by `ModuleSettingsSeeder` (21 k
 | `mail_from_address` | `""` | valid email address | Sender address used by `Mailer` |
 | `mail_from_name` | `Kashmir Tourism` | string | Sender display name |
 
-Public config endpoint `GET /admin/api/public/booking-config` exposes **only** `module_enabled`, `offline_payment_enabled`, `hold_hours`, `otp_expiry_minutes`, and `guest_min_lead_days`. Bank, UPI, SMTP, and retention settings are never exposed before OTP verification + booking creation (and SMTP/retention never at all).
+Public config endpoint `GET /admin/api/public/booking-config` exposes **only** `module_enabled`, `offline_payment_enabled`, `hold_hours`, `otp_expiry_minutes`, `guest_min_lead_days`, and `dev_mode` (the last one drives the public Dev Mode notice). Bank, UPI, SMTP, and retention settings are never exposed before OTP verification + booking creation (and SMTP/retention never at all).
 
 ---
 
@@ -164,7 +195,7 @@ What it does:
 - Run manually against a local/staging MySQL instance (not inside isolated sandbox environments without MySQL access).
 
 ### Playwright E2E Suite
-Covers `401` unauthenticated checks, `?showBooking=1` gating, `admin`/`editor` `403` RBAC checks, full Chromium browser booking flow through email OTP capture, booking lookup and payment proof upload, admin verification and cancellation (`>= 1 day` allowed and `< 1 day` blocked), and `429` OTP rate limiting. The spec refuses to run (skipping cleanly before `beforeAll`) unless `BASE_URL` is `https://kashmirtourismofficial.test`, so it never modifies staging or production:
+Covers `401` unauthenticated checks, booking-page gating (`module_enabled`), `admin`/`editor` `403` RBAC checks, full Chromium browser booking flow through email OTP capture, booking lookup and payment proof upload, admin verification and cancellation (`>= 1 day` allowed and `< 1 day` blocked), and `429` OTP rate limiting. The spec refuses to run (skipping cleanly before `beforeAll`) unless `BASE_URL` is `https://kashmirtourismofficial.test`, so it never modifies staging or production:
 
 ```bash
 cd site/tests
@@ -201,5 +232,5 @@ Run on the target server **without** exposing `APP_SETTINGS_KEY` or `admin/.env`
    ```
 6. **Configure Booking Settings as `super_admin`:**
    Log into `/admin/booking-settings`, configure SMTP credentials, bank/UPI details, hold/retention windows, and send a test email using **Send Test Email**. Keep `module_enabled` set to `false` until UAT passes if desired.
-7. **Smoke-test with `?showBooking=1`:**
-   Temporarily enable `module_enabled = true`, create a published property, test a full end-to-end booking on `/properties.html?showBooking=1`, then verify cron & admin actions before linking the booking URLs publicly.
+7. **Smoke-test the public flow:**
+   Temporarily enable `module_enabled = true`, create a published property, test a full end-to-end booking on `/properties.html`, then verify cron & admin actions before linking the booking URLs publicly.

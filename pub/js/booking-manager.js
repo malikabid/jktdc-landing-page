@@ -13,7 +13,6 @@ class BookingManager {
   buildQuerySuffix(extraParams = {}) {
     const current = this.getQueryParams();
     const out = new URLSearchParams();
-    if (current.get('showBooking') === '1') out.set('showBooking', '1');
     if (current.get('theme')) out.set('theme', current.get('theme'));
     Object.entries(extraParams).forEach(([k, v]) => {
       if (v !== undefined && v !== null && v !== '') out.set(k, String(v));
@@ -24,10 +23,6 @@ class BookingManager {
 
   async init() {
     const params = this.getQueryParams();
-    if (params.get('showBooking') !== '1') {
-      this.showUnavailable();
-      return;
-    }
 
     try {
       const cfgRes = await fetch('/admin/api/public/booking-config');
@@ -148,7 +143,8 @@ class BookingManager {
     if (!p.isAvailable) {
       blockedEl.innerHTML = `<div class="booking-alert booking-alert--error">This property is currently unavailable${p.unavailableReason ? ': ' + this.escapeHtml(p.unavailableReason) : '.'}</div>`;
       document.getElementById('bookingForm').querySelectorAll('input, button').forEach(el => { el.disabled = true; });
-    } else if (ranges.length > 0) {
+    } else if (this.config?.dev_mode === true && ranges.length > 0) {
+      // The raw blocked-range list is a Dev Mode aid. Production guests see only the calendar.
       blockedEl.innerHTML = `
         <strong>Unavailable Dates:</strong>
         <ul class="booking-blocked-list">
@@ -156,23 +152,30 @@ class BookingManager {
         </ul>
       `;
     } else {
-      blockedEl.innerHTML = '<div class="booking-card__meta">No upcoming blocked dates.</div>';
+      blockedEl.innerHTML = '';
     }
 
     const leadDays = this.config?.guest_min_lead_days ?? 1;
-    const minDate = new Date();
-    minDate.setDate(minDate.getDate() + leadDays);
-    const minStr = minDate.toISOString().split('T')[0];
+    const today = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const toYmd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const firstDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + leadDays);
+    const lastDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + (p.advanceBookingDays || 90));
 
-    const maxDate = new Date();
-    maxDate.setDate(maxDate.getDate() + (p.advanceBookingDays || 90));
-    const maxStr = maxDate.toISOString().split('T')[0];
-
-    const checkInInput = document.getElementById('checkIn');
-    const checkOutInput = document.getElementById('checkOut');
-    checkInInput.min = minStr;
-    checkInInput.max = maxStr;
-    checkOutInput.min = minStr;
+    if (p.isAvailable) {
+      this.calendar = new BookingCalendar({
+        container: document.getElementById('bookingCalendar'),
+        checkInInput: document.getElementById('checkIn'),
+        checkOutInput: document.getElementById('checkOut'),
+        hintEl: document.getElementById('dateHint'),
+        blockedRanges: ranges,
+        firstDate: toYmd(firstDate),
+        lastDate: toYmd(lastDate),
+        minStayDays: p.minStayDays,
+        maxStayDays: p.maxStayDays,
+        maintenanceDays: p.maintenanceDays,
+      });
+    }
 
     const guestsInput = document.getElementById('guestsCount');
     guestsInput.max = p.capacity;
@@ -240,7 +243,11 @@ class BookingManager {
         this.showFormMessage(data.error || 'Could not send verification code.', true);
       } else {
         document.getElementById('otpRow').hidden = false;
-        this.showFormMessage(`Verification code sent to ${email}. Valid for ${data.expires_in_minutes || 10} minutes.`);
+        if (data.dev_mode) {
+          this.showFormMessage('Dev Mode is on: no email was sent. Enter the Dev Mode verification code. Bookings are not valid.');
+        } else {
+          this.showFormMessage(`Verification code sent to ${email}. Valid for ${data.expires_in_minutes || 10} minutes. The email may take 2 to 5 minutes to arrive in your inbox. Please check your spam folder too.`);
+        }
       }
     } catch (err) {
       this.showFormMessage('Network error while sending verification code.', true);
@@ -262,6 +269,11 @@ class BookingManager {
     const idFile = document.getElementById('idProof').files[0];
     if (!idFile) {
       this.showFormMessage('Please upload your ID proof (PDF, JPG, or PNG).', true);
+      return;
+    }
+
+    if (!document.getElementById('checkIn').value || !document.getElementById('checkOut').value) {
+      this.showFormMessage('Please select your check-in and check-out dates on the calendar.', true);
       return;
     }
 
@@ -306,16 +318,33 @@ class BookingManager {
     const pay = data.payment_instructions;
     const statusUrl = `/booking-status.html${this.buildQuerySuffix({ ref: b.reference })}`;
 
+    const proofHtml = pay && b.status === 'pending_payment' ? `
+      <form id="confirmProofForm" class="booking-proof-form" style="margin-top:12px;">
+        <p style="margin-bottom:10px;font-weight:600;">Already paid? Upload your payment proof:</p>
+        <div class="booking-form__row">
+          <label for="confirmUtr">UTR / Payment Reference *</label>
+          <input type="text" class="booking-input" id="confirmUtr" required maxlength="100" placeholder="Enter transaction UTR or reference">
+        </div>
+        <div class="booking-form__row">
+          <label for="confirmProofFile">Payment Screenshot / Receipt (Optional, PDF/JPG/PNG)</label>
+          <input type="file" class="booking-input" id="confirmProofFile" accept=".pdf,.jpg,.jpeg,.png">
+        </div>
+        <div id="confirmProofFeedback" class="booking-alert" hidden></div>
+        <button type="submit" class="booking-btn" id="confirmProofBtn" style="width:100%;">Send payment proof</button>
+      </form>
+    ` : '';
+
     const paymentHtml = pay ? `
       <div class="booking-payment-box">
         <strong>Offline Payment Instructions</strong>
-        <p style="margin:6px 0;">Pay <strong>Rs ${Number(b.totalAmount).toLocaleString('en-IN')}</strong> before hold expiry, then upload your UTR / screenshot on the booking status page.</p>
+        <p style="margin:6px 0;">Pay <strong>Rs ${Number(b.totalAmount).toLocaleString('en-IN')}</strong> before hold expiry, then send your UTR and screenshot below.</p>
         <div><strong>Account Name:</strong> ${this.escapeHtml(pay.bank_account_name)}</div>
         <div><strong>Bank:</strong> ${this.escapeHtml(pay.bank_name)}</div>
         <div><strong>Account Number:</strong> ${this.escapeHtml(pay.bank_account_number)}</div>
         <div><strong>IFSC:</strong> ${this.escapeHtml(pay.bank_ifsc)}</div>
         <div><strong>UPI ID:</strong> ${this.escapeHtml(pay.upi_id)}</div>
       </div>
+      ${proofHtml}
     ` : '';
 
     document.getElementById('bookingForm').hidden = true;
@@ -330,8 +359,51 @@ class BookingManager {
       <div><strong>Total:</strong> Rs ${Number(b.totalAmount).toLocaleString('en-IN')}</div>
       ${paymentHtml}
       <a class="booking-btn" style="width:100%;margin-top:10px;" href="${this.escapeHtml(statusUrl)}">
-        Upload Payment Proof / Check Status
+        Check Booking Status
       </a>
+    `;
+
+    const proofForm = document.getElementById('confirmProofForm');
+    if (proofForm) {
+      proofForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        this.submitConfirmationProof(b.reference);
+      });
+    }
+  }
+
+  async submitConfirmationProof(reference) {
+    const feedback = document.getElementById('confirmProofFeedback');
+    const btn = document.getElementById('confirmProofBtn');
+    const utr = document.getElementById('confirmUtr').value.trim();
+    const file = document.getElementById('confirmProofFile').files[0];
+    const email = document.getElementById('guestEmail').value.trim();
+
+    if (!utr) {
+      feedback.className = 'booking-alert booking-alert--error';
+      feedback.textContent = 'Please enter your UTR or payment reference.';
+      feedback.hidden = false;
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Sending...';
+
+    const result = await submitBookingPaymentProof({ reference, email, utr, file });
+
+    if (!result.ok) {
+      feedback.className = 'booking-alert booking-alert--error';
+      feedback.textContent = result.error;
+      feedback.hidden = false;
+      btn.disabled = false;
+      btn.textContent = 'Send payment proof';
+      return;
+    }
+
+    document.getElementById('confirmProofForm').outerHTML = `
+      <div class="booking-alert booking-alert--success">
+        Payment proof received. We will verify it and confirm your booking by email.
+      </div>
     `;
   }
 

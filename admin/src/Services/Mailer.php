@@ -207,7 +207,15 @@ class Mailer implements NotificationChannel
             }
 
             $this->logger->error('SMTP delivery failed', $logContext);
-            throw new RuntimeException('Email delivery failed');
+
+            $details = [
+                'exception' => get_class($e),
+                'error_info' => (string) $mail->ErrorInfo,
+            ];
+            if ($smtpCode !== null) {
+                $details['smtp_code'] = $smtpCode;
+            }
+            throw new MailDeliveryException('Email delivery failed', $details);
         }
     }
 

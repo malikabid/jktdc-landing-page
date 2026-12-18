@@ -85,26 +85,13 @@ https://yoursite.com/?theme=eggplant&skipComingSoon=true # Combine with other pa
 
 ---
 
-### 4. Online Property Booking (`showBooking`)
+### 4. Online Property Booking (no parameter)
 
-Gate access to the online property booking pages (`properties.html`, `property.html`, `booking-status.html`) and the corresponding header navigation links.
+Booking visibility is controlled only by the site-wide setting **Enable online booking module site-wide** in `/admin/booking-settings` (`module_enabled`, read from `GET /admin/api/public/booking-config`). There is no URL parameter.
 
-**Parameter:** `showBooking`
-
-**Values:**
-- `1` — Enables the booking navigation links and renders the booking pages **only when** the server-side `module_enabled` setting (`GET /admin/api/public/booking-config`) is also `true`.
-- Omitted or any other value — Hides the booking navigation links and displays a clean "Online booking is currently not available" state on the booking pages.
-
-**Examples:**
-```
-https://yoursite.com/properties.html?showBooking=1
-https://yoursite.com/property.html?slug=lake-view-hall&showBooking=1
-https://yoursite.com/booking-status.html?showBooking=1
-https://yoursite.com/?theme=purple&showBooking=1
-```
-
-**Notes:**
-- Both `module_enabled === true` (configured by a super-admin in `/admin/booking-settings`) and `?showBooking=1` are required before the booking UI renders.
+- When `module_enabled` is `true`, the booking navigation links and the booking pages (`properties.html`, `property.html`, `booking-status.html`) are shown.
+- When `module_enabled` is `false`, the navigation links are hidden and the booking pages show "Online booking is currently not available".
+- The `theme` parameter is still carried between booking pages.
 - All public booking write APIs (`POST /admin/api/public/bookings/*`) also verify `module_enabled` server-side.
 **Service Cards Content:**
 When enabled, displays 4 cards:

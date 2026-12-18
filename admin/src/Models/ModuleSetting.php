@@ -37,11 +37,13 @@ class ModuleSetting extends Model
     public const KEY_HOLD_HOURS = 'hold_hours';
     public const KEY_OTP_EXPIRY_MINUTES = 'otp_expiry_minutes';
     public const KEY_OTP_MAX_ATTEMPTS = 'otp_max_attempts';
+    public const KEY_DEV_MODE = 'dev_mode';
     public const KEY_ID_PROOF_RETENTION_DAYS = 'id_proof_retention_days';
     public const KEY_CANCELLED_EXPIRED_ID_RETENTION_DAYS = 'cancelled_expired_id_retention_days';
     public const KEY_PAYMENT_PROOF_RETENTION_DAYS = 'payment_proof_retention_days';
     public const KEY_GUEST_MIN_LEAD_DAYS = 'guest_min_lead_days';
     public const KEY_SMTP_HOST = 'smtp_host';
+    public const KEY_SMTP_DEBUG_ERRORS = 'smtp_debug_errors';
     public const KEY_SMTP_PORT = 'smtp_port';
     public const KEY_SMTP_ENCRYPTION = 'smtp_encryption';
     public const KEY_SMTP_USERNAME = 'smtp_username';
@@ -60,6 +62,7 @@ class ModuleSetting extends Model
         self::KEY_HOLD_HOURS,
         self::KEY_OTP_EXPIRY_MINUTES,
         self::KEY_GUEST_MIN_LEAD_DAYS,
+        self::KEY_DEV_MODE,
     ];
 
     public const DEFAULTS = [
@@ -73,6 +76,8 @@ class ModuleSetting extends Model
         self::KEY_HOLD_HOURS => '24',
         self::KEY_OTP_EXPIRY_MINUTES => '10',
         self::KEY_OTP_MAX_ATTEMPTS => '5',
+        self::KEY_DEV_MODE => 'false',
+        self::KEY_SMTP_DEBUG_ERRORS => 'false',
         self::KEY_ID_PROOF_RETENTION_DAYS => '30',
         self::KEY_CANCELLED_EXPIRED_ID_RETENTION_DAYS => '15',
         self::KEY_PAYMENT_PROOF_RETENTION_DAYS => '90',
@@ -128,6 +133,7 @@ class ModuleSetting extends Model
             'hold_hours' => self::getInt(self::KEY_HOLD_HOURS, 24),
             'otp_expiry_minutes' => self::getInt(self::KEY_OTP_EXPIRY_MINUTES, 10),
             'guest_min_lead_days' => self::getInt(self::KEY_GUEST_MIN_LEAD_DAYS, 1),
+            'dev_mode' => self::getBool(self::KEY_DEV_MODE, false),
         ];
     }
 

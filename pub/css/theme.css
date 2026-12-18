@@ -13,6 +13,10 @@
   --text-dark: #333;
   --background: #f8f9fa;
   --border-color: #e3e2e1;
+  --dev-banner-bg: #b45309;
+  --calendar-unavailable-bg: #cbd5e1;
+  --calendar-unavailable-text: #334155;
+  --calendar-unavailable-border: #94a3b8;
 }
 
 html[data-theme="eggplant"],
@@ -22,6 +26,10 @@ html[data-theme="eggplant"],
   --accent-color: #3d2734;
   --navbar-bg: #4a3344;
   --navbar-hover: #8b5a6f;
+  --dev-banner-bg: #b45309;
+  --calendar-unavailable-bg: #cbd5e1;
+  --calendar-unavailable-text: #334155;
+  --calendar-unavailable-border: #94a3b8;
 }
 
 html[data-theme="purple"],
@@ -31,4 +39,8 @@ html[data-theme="purple"],
   --accent-color: #4c1d95;
   --navbar-bg: #7c3aed;
   --navbar-hover: #9333ea;
+  --dev-banner-bg: #b45309;
+  --calendar-unavailable-bg: #cbd5e1;
+  --calendar-unavailable-text: #334155;
+  --calendar-unavailable-border: #94a3b8;
 }

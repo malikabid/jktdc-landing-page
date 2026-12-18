@@ -158,6 +158,127 @@
         .booking-layout { grid-template-columns: 1fr; }
         .info-grid { grid-template-columns: 1fr; }
     }
+
+    [hidden] { display: none !important; }
+
+    .overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.6);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        z-index: 10000;
+    }
+
+    .overlay__panel {
+        background: white;
+        border-radius: 12px;
+        padding: 20px;
+        width: min(420px, 100%);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    .overlay__panel--wide {
+        width: min(1000px, 100%);
+        height: 90vh;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .overlay__header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 12px;
+    }
+
+    .overlay__actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .overlay__body {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: auto;
+        background: #f1f5f9;
+        border-radius: 8px;
+    }
+
+    .overlay__body img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+    }
+
+    .overlay__body iframe {
+        width: 100%;
+        height: 100%;
+        border: 0;
+    }
+
+    .confirm-message {
+        color: #475569;
+        line-height: 1.5;
+        margin: 8px 0 18px;
+    }
+
+    .confirm-actions {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .confirm-checks {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin: 0 0 18px;
+    }
+
+    .confirm-checks label {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 600;
+        color: #1e293b;
+        cursor: pointer;
+    }
+
+    .confirm-checks input[type="checkbox"] {
+        width: 18px;
+        height: 18px;
+        margin: 0;
+    }
+
+    #confirmOk:disabled {
+        background: #cbd5e1 !important;
+        color: #64748b !important;
+        cursor: not-allowed;
+    }
+
+    .confirm-actions button {
+        flex: 0 0 auto;
+        width: auto;
+        min-width: 110px;
+        height: 42px;
+        padding: 0 18px;
+        margin: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.95rem;
+        line-height: 1;
+        box-sizing: border-box;
+    }
 </style>
 {% endblock %}
 
@@ -183,6 +304,7 @@
                 <div class="detail-header">
                     <div class="detail-ref" id="refHeader">-</div>
                     <span class="badge" id="statusBadge">-</span>
+                    <span class="badge badge-danger" id="testBadge" hidden>TEST: Dev Mode booking, not valid</span>
                 </div>
 
                 <div class="info-grid">
@@ -269,13 +391,152 @@
         </div>
     </div>
 </div>
+
+<div id="fileViewer" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="fileViewerTitle">
+    <div class="overlay__panel overlay__panel--wide">
+        <div class="overlay__header">
+            <strong id="fileViewerTitle"></strong>
+            <div class="overlay__actions">
+                <a id="fileViewerDownload" class="btn-file" href="#" download>Download</a>
+                <button type="button" id="fileViewerClose" class="btn-file" aria-label="Close">&times;</button>
+            </div>
+        </div>
+        <div id="fileViewerBody" class="overlay__body"></div>
+    </div>
+</div>
+
+<div id="confirmDialog" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="overlay__panel">
+        <h3 id="confirmTitle" style="margin: 0;"></h3>
+        <p id="confirmMessage" class="confirm-message"></p>
+        <div id="confirmChecks" class="confirm-checks" hidden></div>
+        <div class="confirm-actions">
+            <button type="button" class="btn-file" id="confirmNo">Cancel</button>
+            <button type="button" class="btn-verify" id="confirmOk">Confirm</button>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script>
     const bookingId = document.getElementById('bookingId').value;
 
-    document.addEventListener('DOMContentLoaded', loadBooking);
+    document.addEventListener('DOMContentLoaded', () => {
+        loadBooking();
+        setupDialogs();
+    });
+
+    // ---- Custom confirm popup (replaces window.confirm) ----
+    let confirmResolver = null;
+
+    function askConfirm({ title, message, danger = false, checks = [] }) {
+        return new Promise((resolve) => {
+            confirmResolver = resolve;
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            const ok = document.getElementById('confirmOk');
+            ok.className = danger ? 'btn-cancel' : 'btn-verify';
+
+            // Optional checkboxes: Confirm stays disabled until every box is ticked.
+            const box = document.getElementById('confirmChecks');
+            box.innerHTML = '';
+            const boxes = checks.map((check) => {
+                const label = document.createElement('label');
+                const input = document.createElement('input');
+                input.type = 'checkbox';
+                label.appendChild(input);
+                label.appendChild(document.createTextNode(' ' + check.label));
+                box.appendChild(label);
+                return input;
+            });
+            box.hidden = boxes.length === 0;
+            const syncConfirm = () => {
+                ok.disabled = boxes.some((input) => !input.checked);
+            };
+            boxes.forEach((input) => input.addEventListener('change', syncConfirm));
+            syncConfirm();
+
+            document.getElementById('confirmDialog').hidden = false;
+            (boxes[0] || ok).focus();
+        });
+    }
+
+    function settleConfirm(result) {
+        document.getElementById('confirmDialog').hidden = true;
+        if (confirmResolver) {
+            const resolve = confirmResolver;
+            confirmResolver = null;
+            resolve(result);
+        }
+    }
+
+    // ---- File viewer overlay for ID and payment proofs ----
+    let currentFileUrl = null;
+
+    function fileExtension(mime) {
+        const map = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' };
+        return map[mime] || 'bin';
+    }
+
+    function openFileViewer(blob, title, filename) {
+        closeFileViewer();
+        currentFileUrl = URL.createObjectURL(blob);
+
+        const body = document.getElementById('fileViewerBody');
+        body.innerHTML = '';
+        const mime = blob.type || '';
+        if (mime.startsWith('image/')) {
+            const img = document.createElement('img');
+            img.src = currentFileUrl;
+            img.alt = title;
+            body.appendChild(img);
+        } else if (mime === 'application/pdf') {
+            const frame = document.createElement('iframe');
+            frame.src = currentFileUrl;
+            frame.title = title;
+            body.appendChild(frame);
+        } else {
+            const note = document.createElement('p');
+            note.textContent = 'This file type cannot be previewed. Use Download to open it.';
+            body.appendChild(note);
+        }
+
+        document.getElementById('fileViewerTitle').textContent = title;
+        const download = document.getElementById('fileViewerDownload');
+        download.href = currentFileUrl;
+        download.download = `${filename}.${fileExtension(mime)}`;
+        document.getElementById('fileViewer').hidden = false;
+        document.getElementById('fileViewerClose').focus();
+    }
+
+    function closeFileViewer() {
+        const viewer = document.getElementById('fileViewer');
+        if (!viewer || viewer.hidden) return;
+        document.getElementById('fileViewerBody').innerHTML = '';
+        if (currentFileUrl) {
+            URL.revokeObjectURL(currentFileUrl);
+            currentFileUrl = null;
+        }
+        viewer.hidden = true;
+    }
+
+    function setupDialogs() {
+        document.getElementById('confirmOk').addEventListener('click', () => settleConfirm(true));
+        document.getElementById('confirmNo').addEventListener('click', () => settleConfirm(false));
+        document.getElementById('confirmDialog').addEventListener('click', (e) => {
+            if (e.target.id === 'confirmDialog') settleConfirm(false);
+        });
+        document.getElementById('fileViewerClose').addEventListener('click', closeFileViewer);
+        document.getElementById('fileViewer').addEventListener('click', (e) => {
+            if (e.target.id === 'fileViewer') closeFileViewer();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            if (!document.getElementById('confirmDialog').hidden) settleConfirm(false);
+            else closeFileViewer();
+        });
+    }
 
     async function loadBooking() {
         try {
@@ -304,6 +565,7 @@
 
     function renderBooking(b) {
         document.getElementById('refHeader').textContent = b.reference;
+        document.getElementById('testBadge').hidden = !b.is_test;
         const badge = document.getElementById('statusBadge');
         badge.textContent = b.status_label;
         badge.className = `badge ${getBadgeClass(b.status)}`;
@@ -363,7 +625,15 @@
     }
 
     async function verifyBooking() {
-        if (!confirm('Verify payment and confirm this booking?')) return;
+        const confirmed = await askConfirm({
+            title: 'Verify payment',
+            message: 'Verify payment and confirm this booking?',
+            checks: [
+                { label: 'ID proof verified' },
+                { label: 'Payment verified' },
+            ],
+        });
+        if (!confirmed) return;
         const btn = document.getElementById('verifyBtn');
         btn.disabled = true;
         try {
@@ -395,7 +665,12 @@
             showError('Reason required', 'Please enter a cancellation reason.');
             return;
         }
-        if (!confirm('Cancel this booking and release its dates?')) return;
+        const confirmed = await askConfirm({
+            title: 'Cancel booking',
+            message: 'Cancel this booking and release its dates?',
+            danger: true,
+        });
+        if (!confirmed) return;
 
         const btn = document.getElementById('cancelBtn');
         btn.disabled = true;
@@ -432,9 +707,9 @@
                 return;
             }
             const blob = await response.blob();
-            const url = URL.createObjectURL(blob);
-            window.open(url, '_blank', 'noopener,noreferrer');
-            setTimeout(() => URL.revokeObjectURL(url), 60000);
+            const title = type === 'id_proof' ? 'ID proof' : 'Payment proof';
+            const ref = (document.getElementById('refHeader')?.textContent || 'booking').trim();
+            openFileViewer(blob, title, `${ref}-${type}`);
         } catch (error) {
             handleNetworkError(error);
         }

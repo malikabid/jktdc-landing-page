@@ -419,11 +419,22 @@ test.describe('Online Booking Module E2E', () => {
     }
   });
 
-  test('public pages hide booking UI unless showBooking=1 is present', async ({ page }) => {
-    for (const url of ['/properties.html', '/property.html?slug=any', '/booking-status.html']) {
-      await page.goto(url);
-      await expect(page.locator('#bookingUnavailable')).toBeVisible();
-      await expect(page.locator('#bookingMain')).toBeHidden();
+  test('public pages hide booking UI when module_enabled is false', async ({ page, request }) => {
+    test.skip(!superToken, 'Admin credentials not available');
+    const auth = { Authorization: `Bearer ${superToken}` };
+    const setModule = (enabled) => request.put('/admin/api/booking-settings', {
+      headers: auth,
+      data: { settings: { module_enabled: enabled } },
+    });
+    try {
+      expect((await setModule(false)).ok(), 'failed to disable module').toBeTruthy();
+      for (const url of ['/properties.html', '/property.html?slug=any', '/booking-status.html']) {
+        await page.goto(url);
+        await expect(page.locator('#bookingUnavailable')).toBeVisible();
+        await expect(page.locator('#bookingMain')).toBeHidden();
+      }
+    } finally {
+      await setModule(true);
     }
   });
 
@@ -523,8 +534,8 @@ test.describe('Online Booking Module E2E', () => {
     const property = (await createPropRes.json()).property;
     createdPropertyIds.push(property.id);
 
-    // 1. Public listing with ?showBooking=1
-    await page.goto('/properties.html?showBooking=1');
+    // 1. Public listing (module_enabled is set to true earlier in this test)
+    await page.goto('/properties.html');
     await expect(page.locator('#bookingMain')).toBeVisible();
     await page.selectOption('#districtFilter', 'Srinagar');
     await page.selectOption('#typeFilter', 'tourist_hut');
@@ -574,7 +585,7 @@ test.describe('Online Booking Module E2E', () => {
     createdBookingRefs.push(bookingRef);
 
     // 3. Status lookup & payment proof upload -> transitions to Processing
-    await page.goto(`/booking-status.html?showBooking=1&ref=${encodeURIComponent(bookingRef)}`);
+    await page.goto(`/booking-status.html?ref=${encodeURIComponent(bookingRef)}`);
     await page.fill('#lookupRef', bookingRef);
     await page.fill('#lookupEmail', guestEmail);
     await page.click('#lookupForm button[type="submit"]');

@@ -85,6 +85,7 @@ final class AvailabilityServiceTest extends TestCase
             $table->string('email', 255);
             $table->unsignedInteger('guests_count')->default(1);
             $table->string('status', 30);
+            $table->boolean('is_test')->default(false);
             $table->dateTime('expires_at')->nullable();
             $table->timestamps();
         });

@@ -12,9 +12,6 @@ class PropertiesManager {
   buildQuerySuffix(extraParams = {}) {
     const current = this.getQueryParams();
     const out = new URLSearchParams();
-    if (current.get('showBooking') === '1') {
-      out.set('showBooking', '1');
-    }
     if (current.get('theme')) {
       out.set('theme', current.get('theme'));
     }
@@ -30,12 +27,6 @@ class PropertiesManager {
   async init() {
     const container = document.getElementById('bookingPageRoot');
     if (!container) return;
-
-    const params = this.getQueryParams();
-    if (params.get('showBooking') !== '1') {
-      this.renderUnavailable(container);
-      return;
-    }
 
     try {
       const cfgRes = await fetch('/admin/api/public/booking-config');

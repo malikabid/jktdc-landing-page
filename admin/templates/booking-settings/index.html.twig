@@ -139,6 +139,14 @@
                             <label for="module_enabled">Enable online booking module site-wide</label>
                         </div>
                     </div>
+                    <div class="form-group full-width">
+                        <label class="form-label">Dev Mode</label>
+                        <div class="checkbox-inline">
+                            <input type="checkbox" id="dev_mode" name="dev_mode">
+                            <label for="dev_mode">Enable Dev Mode (testing only)</label>
+                        </div>
+                        <p class="help-text"><strong>While on:</strong> the booking email OTP is the fixed code <code>123456</code>, no OTP email is sent, and every public page shows a notice that bookings are not valid. Use it only for testing; turn it off before real guests book.</p>
+                    </div>
                     <div class="form-group">
                         <label class="form-label" for="guest_min_lead_days">Guest Min Lead Days</label>
                         <input type="number" class="form-control" id="guest_min_lead_days"
@@ -315,6 +323,14 @@
                 <i class="fas fa-paper-plane"></i> Send Test Email
             </button>
         </div>
+        <div class="form-group" style="margin-top: 12px;">
+            <div class="checkbox-inline">
+                <input type="checkbox" id="smtp_debug_errors" name="smtp_debug_errors">
+                <label for="smtp_debug_errors">Show full error details when a test email fails (debug)</label>
+            </div>
+            <p class="help-text"><strong>While on:</strong> a failed test email shows the exception, SMTP reply code and server message here. Details are shown only to you, are never logged, and never include the SMTP password. Click Save Settings to keep this option; turn it off when you are done.</p>
+        </div>
+        <pre id="testEmailDebug" class="help-text" style="display: none; white-space: pre-wrap; margin-top: 12px;"></pre>
     </div>
 
     <div class="audit-card" id="auditCard" style="display: none;">
@@ -382,6 +398,8 @@
 
             document.getElementById('module_enabled').checked = settings.module_enabled?.value === 'true';
             document.getElementById('offline_payment_enabled').checked = settings.offline_payment_enabled?.value === 'true';
+            document.getElementById('dev_mode').checked = settings.dev_mode?.value === 'true';
+            document.getElementById('smtp_debug_errors').checked = settings.smtp_debug_errors?.value === 'true';
 
             TEXT_KEYS.forEach((key) => {
                 const el = document.getElementById(key);
@@ -440,6 +458,8 @@
         const settingsPayload = {
             module_enabled: document.getElementById('module_enabled').checked,
             offline_payment_enabled: document.getElementById('offline_payment_enabled').checked,
+            dev_mode: document.getElementById('dev_mode').checked,
+            smtp_debug_errors: document.getElementById('smtp_debug_errors').checked,
             bank_account_number: document.getElementById('bank_account_number').value,
             smtp_password: document.getElementById('smtp_password').value
         };
@@ -481,6 +501,9 @@
 
     async function sendTestEmail() {
         const btn = document.getElementById('sendTestEmailBtn');
+        const debugBox = document.getElementById('testEmailDebug');
+        debugBox.style.display = 'none';
+        debugBox.textContent = '';
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
 
@@ -498,6 +521,13 @@
             const result = await readJsonSafely(response);
             if (!response.ok || !result.success) {
                 handleFailure(response, result, 'Test email failed');
+                if (result.details) {
+                    // textContent keeps server text as plain text, never HTML.
+                    debugBox.textContent = Object.entries(result.details)
+                        .map(([name, value]) => name + ': ' + value)
+                        .join('\n');
+                    debugBox.style.display = 'block';
+                }
             } else {
                 showToast('Success', result.message || 'Test email sent!', 'success');
             }

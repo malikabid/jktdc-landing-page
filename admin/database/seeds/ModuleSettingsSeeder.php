@@ -36,6 +36,8 @@ class ModuleSettingsSeeder extends AbstractSeed
             ['key' => 'smtp_password', 'value' => '', 'is_secret' => 1],
             ['key' => 'mail_from_address', 'value' => '', 'is_secret' => 0],
             ['key' => 'mail_from_name', 'value' => 'Kashmir Tourism', 'is_secret' => 0],
+            ['key' => 'dev_mode', 'value' => 'false', 'is_secret' => 0],
+            ['key' => 'smtp_debug_errors', 'value' => 'false', 'is_secret' => 0],
         ];
 
         $inserted = 0;

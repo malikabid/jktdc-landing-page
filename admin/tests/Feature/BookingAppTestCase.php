@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\AvailabilityService;
 use App\Services\BookingStatusService;
 use App\Services\JwtService;
+use App\Services\MailDeliveryException;
 use App\Services\Mailer;
 use App\Services\PrivateStorage;
 use App\Services\RateLimiter;
@@ -38,6 +39,7 @@ abstract class BookingAppTestCase extends TestCase
     protected string $tempBasePath;
     /** @var list<array{recipient: string, subject: string, template: string, context: array, html: string}> */
     protected array $capturedEmails = [];
+    protected ?MailDeliveryException $testMailFailure = null;
 
     protected User $superAdmin;
     protected User $admin;
@@ -146,21 +148,25 @@ abstract class BookingAppTestCase extends TestCase
         $container->set('jwt', $this->jwt);
         $twig = Twig::create(__DIR__ . '/../../templates', ['cache' => false]);
         $captured = &$this->capturedEmails;
-        $mailer = new class ($this->crypto, $logger, $twig, 'testing', $captured) extends Mailer {
+        $testFailure = &$this->testMailFailure;
+        $mailer = new class ($this->crypto, $logger, $twig, 'testing', $captured, $testFailure) extends Mailer {
             /** @var list<array> */
             private array $sink;
             private Twig $view;
+            private ?MailDeliveryException $testFailure;
 
             public function __construct(
                 SettingsCrypto $crypto,
                 Logger $logger,
                 Twig $twig,
                 string $appEnv,
-                array &$sink
+                array &$sink,
+                ?MailDeliveryException &$testFailure
             ) {
                 parent::__construct($crypto, $logger, $twig, $appEnv);
                 $this->view = $twig;
                 $this->sink = &$sink;
+                $this->testFailure = &$testFailure;
             }
 
             public function sendTemplate(
@@ -184,6 +190,9 @@ abstract class BookingAppTestCase extends TestCase
 
             public function sendTestEmail(string $recipient): bool
             {
+                if ($this->testFailure !== null) {
+                    throw $this->testFailure;
+                }
                 $this->sink[] = [
                     'recipient' => $recipient,
                     'subject' => 'Kashmir Tourism Booking Module - Test Email',
@@ -315,6 +324,7 @@ abstract class BookingAppTestCase extends TestCase
             $table->string('purpose', 500)->nullable();
             $table->unsignedInteger('guests_count')->default(1);
             $table->string('status', 30)->default('pending_payment');
+            $table->boolean('is_test')->default(false);
             $table->string('payment_method', 50)->nullable()->default('offline');
             $table->string('payment_reference', 100)->nullable();
             $table->string('payment_proof_path', 500)->nullable();

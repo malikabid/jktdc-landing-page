@@ -43,6 +43,7 @@ class ModuleSetting extends Model
     public const KEY_PAYMENT_PROOF_RETENTION_DAYS = 'payment_proof_retention_days';
     public const KEY_GUEST_MIN_LEAD_DAYS = 'guest_min_lead_days';
     public const KEY_SMTP_HOST = 'smtp_host';
+    public const KEY_SMTP_DEBUG_ERRORS = 'smtp_debug_errors';
     public const KEY_SMTP_PORT = 'smtp_port';
     public const KEY_SMTP_ENCRYPTION = 'smtp_encryption';
     public const KEY_SMTP_USERNAME = 'smtp_username';
@@ -76,6 +77,7 @@ class ModuleSetting extends Model
         self::KEY_OTP_EXPIRY_MINUTES => '10',
         self::KEY_OTP_MAX_ATTEMPTS => '5',
         self::KEY_DEV_MODE => 'false',
+        self::KEY_SMTP_DEBUG_ERRORS => 'false',
         self::KEY_ID_PROOF_RETENTION_DAYS => '30',
         self::KEY_CANCELLED_EXPIRED_ID_RETENTION_DAYS => '15',
         self::KEY_PAYMENT_PROOF_RETENTION_DAYS => '90',

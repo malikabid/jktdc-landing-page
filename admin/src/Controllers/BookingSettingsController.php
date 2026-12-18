@@ -7,6 +7,7 @@ namespace App\Controllers;
 use App\Models\ModuleSetting;
 use App\Models\SettingsAudit;
 use App\Models\User;
+use App\Services\MailDeliveryException;
 use App\Services\Mailer;
 use App\Services\RateLimiter;
 use App\Services\SettingsCrypto;
@@ -37,6 +38,7 @@ class BookingSettingsController
         ModuleSetting::KEY_MODULE_ENABLED,
         ModuleSetting::KEY_OFFLINE_PAYMENT_ENABLED,
         ModuleSetting::KEY_DEV_MODE,
+        ModuleSetting::KEY_SMTP_DEBUG_ERRORS,
     ];
 
     private const BANK_AND_UPI_KEYS = [
@@ -305,7 +307,15 @@ class BookingSettingsController
                 'message' => 'Test email sent successfully.',
             ]);
         } catch (RuntimeException $e) {
-            return $this->json($response, ['error' => $e->getMessage()], 400);
+            $body = ['error' => $e->getMessage()];
+            if (ModuleSetting::getBool(ModuleSetting::KEY_SMTP_DEBUG_ERRORS, false)) {
+                // Super-admin only, returned to this response only. Never logged.
+                $body['details'] = $e instanceof MailDeliveryException
+                    ? $e->details
+                    : ['exception' => get_class($e)];
+            }
+
+            return $this->json($response, $body, 400);
         }
     }
 

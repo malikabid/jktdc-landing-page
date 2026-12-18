@@ -39,6 +39,7 @@ class ModuleSetting extends Model
     public const KEY_OTP_MAX_ATTEMPTS = 'otp_max_attempts';
     public const KEY_DEV_MODE = 'dev_mode';
     public const KEY_DEV_MODE_BANNER_TEXT = 'dev_mode_banner_text';
+    public const KEY_DEV_MODE_SEND_EMAIL = 'dev_mode_send_email';
     public const DEV_MODE_BANNER_TEXT_DEFAULT = 'DEV MODE IS ON. Bookings and payments made on this site are NOT VALID.';
     public const DEV_MODE_BANNER_TEXT_MAX_LENGTH = 200;
     public const KEY_ID_PROOF_RETENTION_DAYS = 'id_proof_retention_days';
@@ -82,6 +83,7 @@ class ModuleSetting extends Model
         self::KEY_OTP_MAX_ATTEMPTS => '5',
         self::KEY_DEV_MODE => 'false',
         self::KEY_DEV_MODE_BANNER_TEXT => self::DEV_MODE_BANNER_TEXT_DEFAULT,
+        self::KEY_DEV_MODE_SEND_EMAIL => 'false',
         self::KEY_SMTP_DEBUG_ERRORS => 'false',
         self::KEY_ID_PROOF_RETENTION_DAYS => '30',
         self::KEY_CANCELLED_EXPIRED_ID_RETENTION_DAYS => '15',

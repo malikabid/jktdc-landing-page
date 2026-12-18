@@ -151,6 +151,15 @@ class BookingController
     /** Fixed OTP used when Dev Mode is on. Never valid for a real booking. */
     public const DEV_MODE_OTP_CODE = '123456';
 
+    /**
+     * True only when Dev Mode is on AND the dev send-emails option is on.
+     */
+    public static function devModeSendsEmail(): bool
+    {
+        return ModuleSetting::getBool(ModuleSetting::KEY_DEV_MODE, false)
+            && ModuleSetting::getBool(ModuleSetting::KEY_DEV_MODE_SEND_EMAIL, false);
+    }
+
     public function requestOtp(Request $request, Response $response): Response
     {
         if (!$this->isModuleEnabled()) {
@@ -184,7 +193,9 @@ class BookingController
 
         $expiryMinutes = max(1, ModuleSetting::getInt(ModuleSetting::KEY_OTP_EXPIRY_MINUTES, 10));
         $devMode = ModuleSetting::getBool(ModuleSetting::KEY_DEV_MODE, false);
-        $code = $devMode
+        // Dev Mode uses the fixed code only when dev emails are off. With dev emails on, a real code is emailed.
+        $useFixedCode = $devMode && !self::devModeSendsEmail();
+        $code = $useFixedCode
             ? self::DEV_MODE_OTP_CODE
             : str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $now = Carbon::now();
@@ -203,8 +214,8 @@ class BookingController
             'created_at' => $now,
         ]);
 
-        if ($devMode) {
-            // Dev Mode: no email is sent; the fixed code above is the only valid OTP.
+        if ($useFixedCode) {
+            // Dev Mode with emails off: no email is sent; the fixed code above is the only valid OTP.
             return $this->json($response, [
                 'success' => true,
                 'dev_mode' => true,
@@ -852,9 +863,12 @@ class BookingController
         array $context,
         ?Booking $booking = null
     ): bool {
-        // Dev Mode test bookings never send guest email.
+        // Dev Mode test bookings send guest email only when dev emails are on, marked [TEST].
         if ($booking !== null && $booking->is_test) {
-            return false;
+            if (!self::devModeSendsEmail()) {
+                return false;
+            }
+            $subject = '[TEST] ' . $subject;
         }
 
         try {

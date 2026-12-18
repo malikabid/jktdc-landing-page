@@ -148,6 +148,14 @@
                         <p class="help-text"><strong>While on:</strong> the booking email OTP is the fixed code <code>123456</code>, no OTP email is sent, and the Properties, Property, and Check Booking Status pages show a notice that bookings are not valid. Use it only for testing; turn it off before real guests book.</p>
                     </div>
                     <div class="form-group full-width">
+                        <label class="form-label">Dev Mode Emails</label>
+                        <div class="checkbox-inline">
+                            <input type="checkbox" id="dev_mode_send_email" name="dev_mode_send_email" disabled>
+                            <label for="dev_mode_send_email">Send emails while Dev Mode is on</label>
+                        </div>
+                        <p class="help-text">Available only when Enable Dev Mode is ticked. <strong>While on:</strong> the OTP is a real random code emailed to the guest, and booking emails are sent with a <code>[TEST]</code> subject prefix. Turn it off to go back to the fixed code and no email.</p>
+                    </div>
+                    <div class="form-group full-width">
                         <label class="form-label" for="dev_mode_banner_text">Dev Mode Banner Text</label>
                         <input type="text" class="form-control" id="dev_mode_banner_text" maxlength="200"
                                placeholder="DEV MODE IS ON. Bookings and payments made on this site are NOT VALID.">
@@ -405,6 +413,8 @@
             document.getElementById('module_enabled').checked = settings.module_enabled?.value === 'true';
             document.getElementById('offline_payment_enabled').checked = settings.offline_payment_enabled?.value === 'true';
             document.getElementById('dev_mode').checked = settings.dev_mode?.value === 'true';
+            document.getElementById('dev_mode_send_email').checked = settings.dev_mode_send_email?.value === 'true';
+            syncDevModeEmailToggle();
             document.getElementById('dev_mode_banner_text').value = settings.dev_mode_banner_text?.value || '';
             updateDevBannerTextCount();
             document.getElementById('smtp_debug_errors').checked = settings.smtp_debug_errors?.value === 'true';
@@ -467,6 +477,7 @@
             module_enabled: document.getElementById('module_enabled').checked,
             offline_payment_enabled: document.getElementById('offline_payment_enabled').checked,
             dev_mode: document.getElementById('dev_mode').checked,
+            dev_mode_send_email: document.getElementById('dev_mode_send_email').checked,
             dev_mode_banner_text: document.getElementById('dev_mode_banner_text').value.trim(),
             smtp_debug_errors: document.getElementById('smtp_debug_errors').checked,
             bank_account_number: document.getElementById('bank_account_number').value,
@@ -507,6 +518,15 @@
             saveBtn.innerHTML = '<i class="fas fa-save"></i> Save Settings';
         }
     });
+
+    // Dev emails depend on Dev Mode: disabled and cleared while Dev Mode is off.
+    function syncDevModeEmailToggle() {
+        const devOn = document.getElementById('dev_mode').checked;
+        const emailBox = document.getElementById('dev_mode_send_email');
+        emailBox.disabled = !devOn;
+        if (!devOn) emailBox.checked = false;
+    }
+    document.getElementById('dev_mode').addEventListener('change', syncDevModeEmailToggle);
 
     function updateDevBannerTextCount() {
         const input = document.getElementById('dev_mode_banner_text');

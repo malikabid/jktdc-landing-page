@@ -38,6 +38,9 @@ class ModuleSetting extends Model
     public const KEY_OTP_EXPIRY_MINUTES = 'otp_expiry_minutes';
     public const KEY_OTP_MAX_ATTEMPTS = 'otp_max_attempts';
     public const KEY_DEV_MODE = 'dev_mode';
+    public const KEY_DEV_MODE_BANNER_TEXT = 'dev_mode_banner_text';
+    public const DEV_MODE_BANNER_TEXT_DEFAULT = 'DEV MODE IS ON. Bookings and payments made on this site are NOT VALID.';
+    public const DEV_MODE_BANNER_TEXT_MAX_LENGTH = 200;
     public const KEY_ID_PROOF_RETENTION_DAYS = 'id_proof_retention_days';
     public const KEY_CANCELLED_EXPIRED_ID_RETENTION_DAYS = 'cancelled_expired_id_retention_days';
     public const KEY_PAYMENT_PROOF_RETENTION_DAYS = 'payment_proof_retention_days';
@@ -63,6 +66,7 @@ class ModuleSetting extends Model
         self::KEY_OTP_EXPIRY_MINUTES,
         self::KEY_GUEST_MIN_LEAD_DAYS,
         self::KEY_DEV_MODE,
+        self::KEY_DEV_MODE_BANNER_TEXT,
     ];
 
     public const DEFAULTS = [
@@ -77,6 +81,7 @@ class ModuleSetting extends Model
         self::KEY_OTP_EXPIRY_MINUTES => '10',
         self::KEY_OTP_MAX_ATTEMPTS => '5',
         self::KEY_DEV_MODE => 'false',
+        self::KEY_DEV_MODE_BANNER_TEXT => self::DEV_MODE_BANNER_TEXT_DEFAULT,
         self::KEY_SMTP_DEBUG_ERRORS => 'false',
         self::KEY_ID_PROOF_RETENTION_DAYS => '30',
         self::KEY_CANCELLED_EXPIRED_ID_RETENTION_DAYS => '15',
@@ -134,7 +139,18 @@ class ModuleSetting extends Model
             'otp_expiry_minutes' => self::getInt(self::KEY_OTP_EXPIRY_MINUTES, 10),
             'guest_min_lead_days' => self::getInt(self::KEY_GUEST_MIN_LEAD_DAYS, 1),
             'dev_mode' => self::getBool(self::KEY_DEV_MODE, false),
+            'dev_mode_banner_text' => self::getDevModeBannerText(),
         ];
+    }
+
+    /**
+     * Plain-text banner message. Falls back to the default if the stored value is empty.
+     */
+    public static function getDevModeBannerText(): string
+    {
+        $value = trim((string) (self::getValue(self::KEY_DEV_MODE_BANNER_TEXT) ?? ''));
+
+        return $value !== '' ? $value : self::DEV_MODE_BANNER_TEXT_DEFAULT;
     }
 
     public function toPublicArray(): array

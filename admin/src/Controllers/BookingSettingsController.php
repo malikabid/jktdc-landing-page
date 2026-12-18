@@ -354,6 +354,20 @@ class BookingSettingsController
             return ['value' => $lower];
         }
 
+        if ($key === ModuleSetting::KEY_DEV_MODE_BANNER_TEXT) {
+            if ($strVal === '') {
+                return ['error' => 'Dev Mode banner text is required.'];
+            }
+            if (mb_strlen($strVal) > ModuleSetting::DEV_MODE_BANNER_TEXT_MAX_LENGTH) {
+                return ['error' => 'Dev Mode banner text must be ' . ModuleSetting::DEV_MODE_BANNER_TEXT_MAX_LENGTH . ' characters or less.'];
+            }
+            if (preg_match('/[<>]/', $strVal)) {
+                return ['error' => 'Dev Mode banner text must be plain text (no < or > characters).'];
+            }
+
+            return ['value' => $strVal];
+        }
+
         if ($key === ModuleSetting::KEY_MAIL_FROM_ADDRESS) {
             if ($strVal !== '' && !filter_var($strVal, FILTER_VALIDATE_EMAIL)) {
                 return ['error' => 'mail_from_address must be a valid email address.'];

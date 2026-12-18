@@ -43,6 +43,12 @@ While `dev_mode` is on (super-admin only, see Section 3), every booking created 
 - They are excluded from admin stats and shown with a TEST badge. The admin Bookings list accepts `?test=only` or `?test=exclude`.
 - They follow the normal lifecycle and retention rules, so their uploads are deleted on the usual schedule.
 
+### SMTP Debug Errors (test email only)
+The `smtp_debug_errors` setting (super-admin only, default off) makes a failed **Send Test Email** on `/admin/booking-settings` return a `details` object with the exception class, PHPMailer's `error_info`, and the SMTP reply code (when there is one). The settings page shows these as plain text. Rules:
+- The details go only in that one HTTP response. They are never logged, and guest booking emails never return them.
+- The SMTP password is never included. SMTP debug transcripts (`SMTPDebug`) stay off, because they would print the AUTH exchange.
+- Turn the setting off when done. It is off by default.
+
 ### Admin UI & Access Control (RBAC)
 All admin API endpoints require a valid JWT (`AuthMiddleware`). Role enforcement is split across three roles:
 
@@ -76,7 +82,7 @@ All status changes go through `App\Services\BookingStatusService::transition()`,
 
 ## 3. Module Settings Reference
 
-Settings are stored in `module_settings`, seeded by `ModuleSettingsSeeder` (22 keys), and editable only by `super_admin` via `/admin/booking-settings`. Secret values (`bank_account_number`, `smtp_password`) are encrypted with AES-256-GCM (`App\Services\SettingsCrypto`) using `APP_SETTINGS_KEY` from `admin/.env`. Changes write audit rows (excluding secret values) to `settings_audit`.
+Settings are stored in `module_settings`, seeded by `ModuleSettingsSeeder` (23 keys), and editable only by `super_admin` via `/admin/booking-settings`. Secret values (`bank_account_number`, `smtp_password`) are encrypted with AES-256-GCM (`App\Services\SettingsCrypto`) using `APP_SETTINGS_KEY` from `admin/.env`. Changes write audit rows (excluding secret values) to `settings_audit`.
 
 | Key | Default | Bounds / Rule | Notes |
 | --- | --- | --- | --- |

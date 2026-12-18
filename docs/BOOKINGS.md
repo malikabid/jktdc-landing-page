@@ -39,7 +39,7 @@ The calendar is a guide. The server (`AvailabilityService::assertBookable`) stil
 ### Dev Mode Test Bookings
 While `dev_mode` is on (super-admin only, see Section 3), every booking created is stored with `is_test = true`. Test bookings are invalid and exist only for testing:
 - They block dates in availability checks and on the booking calendar, exactly like real bookings, so a test booking that is confirmed holds its dates.
-- They send no guest email (booking received, payment proof, confirmed, cancelled).
+- They send no guest email (booking received, payment proof, confirmed, cancelled), unless **Send emails while Dev Mode is on** (`dev_mode_send_email`) is enabled. That option can be ticked only while Dev Mode is on, and turning Dev Mode off clears it. With it on, the booking emails for test bookings get a `[TEST] ` subject prefix, and the OTP is a real random code emailed to the guest instead of the fixed `123456`.
 - They are excluded from admin stats and shown with a TEST badge. The admin Bookings list accepts `?test=only` or `?test=exclude`.
 - They follow the normal lifecycle and retention rules, so their uploads are deleted on the usual schedule.
 - The notice appears only on `properties.html`, `property.html`, and `booking-status.html`, and only while Dev Mode is on. Its text is the `dev_mode_banner_text` setting (default: "DEV MODE IS ON. Bookings and payments made on this site are NOT VALID."). The text must be non-empty, at most 200 characters, and contain no `<` or `>`. The banner inserts it as plain text.
@@ -83,7 +83,7 @@ All status changes go through `App\Services\BookingStatusService::transition()`,
 
 ## 3. Module Settings Reference
 
-Settings are stored in `module_settings`, seeded by `ModuleSettingsSeeder` (24 keys), and editable only by `super_admin` via `/admin/booking-settings`. Secret values (`bank_account_number`, `smtp_password`) are encrypted with AES-256-GCM (`App\Services\SettingsCrypto`) using `APP_SETTINGS_KEY` from `admin/.env`. Changes write audit rows (excluding secret values) to `settings_audit`.
+Settings are stored in `module_settings`, seeded by `ModuleSettingsSeeder` (25 keys), and editable only by `super_admin` via `/admin/booking-settings`. Secret values (`bank_account_number`, `smtp_password`) are encrypted with AES-256-GCM (`App\Services\SettingsCrypto`) using `APP_SETTINGS_KEY` from `admin/.env`. Changes write audit rows (excluding secret values) to `settings_audit`.
 
 | Key | Default | Bounds / Rule | Notes |
 | --- | --- | --- | --- |

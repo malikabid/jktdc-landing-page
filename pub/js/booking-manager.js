@@ -246,7 +246,7 @@ class BookingManager {
         if (data.dev_mode) {
           this.showFormMessage('Dev Mode is on: no email was sent. Enter the Dev Mode verification code. Bookings are not valid.');
         } else {
-          this.showFormMessage(`Verification code sent to ${email}. Valid for ${data.expires_in_minutes || 10} minutes.`);
+          this.showFormMessage(`Verification code sent to ${email}. Valid for ${data.expires_in_minutes || 10} minutes. The email may take 2 to 5 minutes to arrive in your inbox. Please check your spam folder too.`);
         }
       }
     } catch (err) {

@@ -134,7 +134,14 @@ function maybeInjectBookingNav(cfg) {
             <li><a href="/booking-status.html${suffix}">Check My Booking</a></li>
         </ul>
     `;
-    navbarList.appendChild(li);
+    // Place Bookings just before Tenders in the main menu; append if Tenders is missing.
+    const tendersItem = Array.from(navbarList.querySelectorAll(':scope > li'))
+        .find((item) => item.querySelector(':scope > a[href^="/tenders.html"]'));
+    if (tendersItem) {
+        navbarList.insertBefore(li, tendersItem);
+    } else {
+        navbarList.appendChild(li);
+    }
 }
 
 // Dev Mode notice: shown only on the booking pages while the setting is on.

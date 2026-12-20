@@ -222,21 +222,31 @@ class EventsManager {
   // Initialize homepage events (show events marked for homepage, or 3 most recent if none)
   async initializeHomepage() {
     await this.fetchEvents();
+
+    // The homepage events section is shown only when at least one event is active (current or upcoming).
+    const activeEvents = this.getActiveEvents();
+    this.setHomepageEventsVisible(activeEvents.length > 0);
+    if (activeEvents.length === 0) return;
+
     let homepageEvents = this.getHomepageEvents();
-    
+
     // If no homepage events, show 3 most recent active events
     if (homepageEvents.length === 0) {
-      const activeEvents = this.getActiveEvents();
       homepageEvents = activeEvents.slice(0, 3);
     }
-    
-    // If still no events, show 3 most recent completed events
-    if (homepageEvents.length === 0) {
-      const completedEvents = this.getCompletedEvents();
-      homepageEvents = completedEvents.slice(0, 3);
-    }
-    
+
     this.renderEvents(homepageEvents, 'events-scroll');
+  }
+
+  // Hide the events column and let Notifications take the full row when there is nothing active.
+  setHomepageEventsVisible(visible) {
+    const eventsSection = document.getElementById('events-section');
+    if (!eventsSection) return;
+    const columns = eventsSection.closest('.content-columns');
+    eventsSection.hidden = !visible;
+    if (columns) {
+      columns.classList.toggle('content-columns--single', !visible);
+    }
   }
 
   // Initialize events page (all sections)

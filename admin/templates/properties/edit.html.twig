@@ -3,6 +3,16 @@
 {% block title %}Edit Property - DOTK Admin{% endblock %}
 
 {% block styles %}
+<link rel="stylesheet" href="/admin/css/vendor/trix/trix.css">
+<style>
+.rate-row { display: grid; grid-template-columns: 1fr 180px auto; gap: 8px; margin-bottom: 8px; }
+@media (max-width: 600px) { .rate-row { grid-template-columns: 1fr; } }
+    .pa-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .pa-label-row .form-label { margin-bottom: 0; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; }
+    .badge-set { background: #dcfce7; color: #166534; }
+    .badge-unset { background: #f1f5f9; color: #475569; }
+</style>
 <style>
     .checkbox-group {
         display: flex;
@@ -115,6 +125,29 @@
         <form id="propertyForm" style="display: none;">
             <input type="hidden" id="propertyId" value="{{ propertyId }}">
 
+            <div class="form-row four-cols">
+                <div class="form-group">
+                    <label class="form-label" for="district">District <span class="required">*</span></label>
+                    <select class="form-control" id="district" name="district" required>
+                        {% for district in districts %}
+                        <option value="{{ district }}">{{ district }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="type">Type <span class="required">*</span></label>
+                    <select class="form-control" id="type" name="type" required>
+                        {% for type in types %}
+                        <option value="{{ type }}">{{ type|replace({'_': ' '})|title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="capacity">Capacity <span class="required">*</span></label>
+                    <input type="number" class="form-control" id="capacity" name="capacity" min="1" required>
+                </div>
+            </div>
+
             <div class="form-row">
                 <div class="form-group">
                     <label class="form-label" for="title">Title <span class="required">*</span></label>
@@ -126,30 +159,20 @@
                 </div>
             </div>
 
-            <div class="form-row four-cols">
-                <div class="form-group">
-                    <label class="form-label" for="type">Type <span class="required">*</span></label>
-                    <select class="form-control" id="type" name="type" required>
-                        {% for type in types %}
-                        <option value="{{ type }}">{{ type|replace({'_': ' '})|title }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label class="form-label" for="district">District <span class="required">*</span></label>
-                    <select class="form-control" id="district" name="district" required>
-                        {% for district in districts %}
-                        <option value="{{ district }}">{{ district }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label class="form-label" for="price_per_day">Price / Day (INR) <span class="required">*</span></label>
+            <div class="form-row">
+                <div class="form-group full-width">
+                    <label class="form-label" for="price_per_day">Standard Rate / Day (INR) <span class="required">*</span></label>
                     <input type="number" class="form-control" id="price_per_day" name="price_per_day" min="1" step="0.01" required>
+                    <p class="help-text">Used for the booking total. Members and Non members start at this rate until you change them.</p>
                 </div>
-                <div class="form-group">
-                    <label class="form-label" for="capacity">Capacity <span class="required">*</span></label>
-                    <input type="number" class="form-control" id="capacity" name="capacity" min="1" required>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group full-width">
+                    <label class="form-label">Rates shown to guests</label>
+                    <div id="ratesList"></div>
+                    <button type="button" class="btn-secondary" id="addRateBtn">+ Add rate</button>
+                    <p class="help-text">Members and Non members are required and start at the standard rate. Add more rates (e.g. "Banquet hall") if needed. All rates appear as bullets on the property and booking pages.</p>
                 </div>
             </div>
 
@@ -175,9 +198,12 @@
             <div class="form-row">
                 <div class="form-group full-width">
                     <label class="form-label" for="description">Description</label>
-                    <textarea class="form-control" id="description" name="description" rows="4"></textarea>
+                    <input type="hidden" id="description" name="description">
+                    <trix-editor input="description" class="trix-content" aria-label="Property description"></trix-editor>
+                    <p class="help-text">Use the toolbar for bold, lists and links. Image and file uploads are disabled.</p>
                 </div>
             </div>
+
 
             <div class="form-row four-cols">
                 <div class="form-group">
@@ -285,11 +311,294 @@
 
         <div class="blackouts-list" id="blackoutsList"></div>
     </div>
+
+    <div class="section-card" id="paymentAccountSection" style="display: none;">
+        <h2><i class="fas fa-university"></i> Account Details</h2>
+        <p class="help-text">Where guests pay for this property. Tick "Use global account" or leave the account number blank, and guests see the account from Booking Settings.</p>
+        <form id="paymentAccountForm" style="margin-top: 15px;">
+            <div class="form-row">
+                <div class="form-group full-width">
+                    <label class="checkbox-inline" for="pa_use_global">
+                        <input type="checkbox" id="pa_use_global"> Use global account (Booking Settings)
+                    </label>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <div class="pa-label-row">
+                        <label class="form-label" for="pa_account_number">Account Number (Encrypted)</label>
+                        <span class="badge badge-unset" id="pa_account_number_badge">Not set</span>
+                    </div>
+                    <input type="text" class="form-control" id="pa_account_number" inputmode="numeric" autocomplete="off">
+                    <p class="help-text" id="pa_account_number_hint"></p>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="pa_account_name">Account Name <span class="required">*</span></label>
+                    <input type="text" class="form-control" id="pa_account_name" maxlength="255">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" for="pa_bank_branch">Bank and Branch <span class="required">*</span></label>
+                    <input type="text" class="form-control" id="pa_bank_branch" maxlength="255">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="pa_ifsc">IFSC Code <span class="required">*</span></label>
+                    <input type="text" class="form-control" id="pa_ifsc" maxlength="11" style="text-transform: uppercase;">
+                </div>
+            </div>
+            <p class="help-text">* Required when an account number is entered.</p>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" for="pa_upi_id">UPI ID</label>
+                    <input type="text" class="form-control" id="pa_upi_id" maxlength="100" placeholder="name@bank">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="pa_upi_number">UPI Number</label>
+                    <input type="text" class="form-control" id="pa_upi_number" inputmode="numeric" maxlength="10">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" for="pa_upi_qr">UPI QR (PNG or JPG, max 2 MB)</label>
+                    <input type="file" class="form-control" id="pa_upi_qr" accept=".png,.jpg,.jpeg">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Current QR</label>
+                    <div id="pa_qr_preview"><span class="help-text">No QR uploaded</span></div>
+                </div>
+            </div>
+            <button type="submit" class="btn-primary" id="savePaymentAccountBtn">
+                <i class="fas fa-save"></i> Save Account Details
+            </button>
+        </form>
+    </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
+<script src="/admin/css/vendor/trix/trix.umd.min.js"></script>
 <script>
+    // ---- Account details (property's own account; global when blank or ticked) ----
+    const PA_TEXT_FIELDS = ['pa_account_name', 'pa_bank_branch', 'pa_ifsc', 'pa_upi_id', 'pa_upi_number'];
+
+    const PA_MASK = '********';
+    let paHasStoredNumber = false;
+
+    // Focusing the masked field clears it so a new number can be typed.
+    // Leaving it empty restores the mask, so a blank field never clears the stored number.
+    (function setupAccountNumberMask() {
+        const input = document.getElementById('pa_account_number');
+        input.addEventListener('focus', () => {
+            if (input.value === PA_MASK) { input.value = ''; }
+        });
+        input.addEventListener('blur', () => {
+            if (paHasStoredNumber && input.value.trim() === '') { input.value = PA_MASK; }
+        });
+    })();
+
+    function setPaBadge(isSet) {
+        const badge = document.getElementById('pa_account_number_badge');
+        badge.textContent = isSet ? 'Set' : 'Not set';
+        badge.className = `badge ${isSet ? 'badge-set' : 'badge-unset'}`;
+    }
+
+    function applyPaymentAccountState() {
+        const useGlobal = document.getElementById('pa_use_global').checked;
+        document.getElementById('pa_account_number').disabled = useGlobal;
+        PA_TEXT_FIELDS.forEach(id => { document.getElementById(id).disabled = useGlobal; });
+    }
+
+    function renderPaymentQr(url) {
+        const preview = document.getElementById('pa_qr_preview');
+        preview.innerHTML = '';
+        if (!url) {
+            preview.innerHTML = '<span class="help-text">No QR uploaded</span>';
+            return;
+        }
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = 'UPI QR code';
+        img.style.maxWidth = '150px';
+        preview.appendChild(img);
+    }
+
+    async function loadPaymentAccount() {
+        try {
+            const res = await fetch(`/admin/api/properties/${propertyId}/payment-account`, {
+                headers: { 'Authorization': `Bearer ${getToken()}` }
+            });
+            if (!res.ok) {
+                showError('Could not load account details', 'Account details could not be loaded for this property.');
+                return;
+            }
+            const { payment_account: pa } = await res.json();
+            document.getElementById('pa_use_global').checked = !!pa.use_global;
+            paHasStoredNumber = !!pa.has_account_number;
+            document.getElementById('pa_account_number').value = paHasStoredNumber ? PA_MASK : '';
+            setPaBadge(paHasStoredNumber);
+            document.getElementById('pa_account_number_hint').textContent = paHasStoredNumber
+                ? `Saved, ending ${pa.account_number_last4}. Click the field to replace it. To use the global account, tick "Use global account".`
+                : 'Leave blank to use the global account.';
+            document.getElementById('pa_account_name').value = pa.account_name || '';
+            document.getElementById('pa_bank_branch').value = pa.bank_branch || '';
+            document.getElementById('pa_ifsc').value = pa.ifsc || '';
+            document.getElementById('pa_upi_id').value = pa.upi_id || '';
+            document.getElementById('pa_upi_number').value = pa.upi_number || '';
+            document.getElementById('pa_upi_qr').value = '';
+            renderPaymentQr(pa.upi_qr_url);
+            applyPaymentAccountState();
+            document.getElementById('paymentAccountSection').style.display = 'block';
+        } catch (error) {
+            handleNetworkError(error);
+        }
+    }
+
+    document.getElementById('pa_use_global').addEventListener('change', applyPaymentAccountState);
+
+    document.getElementById('paymentAccountForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const useGlobal = document.getElementById('pa_use_global').checked;
+        const accountNumber = document.getElementById('pa_account_number').value.trim();
+        const val = id => document.getElementById(id).value.trim();
+
+        if (!useGlobal && accountNumber !== '' && (!val('pa_account_name') || !val('pa_bank_branch') || !val('pa_ifsc'))) {
+            showError('Account details incomplete', 'Account Name, Bank and Branch, and IFSC Code are required when an account number is entered.');
+            return;
+        }
+
+        const payload = {
+            use_global: useGlobal,
+            account_number: accountNumber,
+            account_name: val('pa_account_name'),
+            bank_branch: val('pa_bank_branch'),
+            ifsc: val('pa_ifsc'),
+            upi_id: val('pa_upi_id'),
+            upi_number: val('pa_upi_number')
+        };
+
+        const saveBtn = document.getElementById('savePaymentAccountBtn');
+        saveBtn.disabled = true;
+        try {
+            const res = await fetch(`/admin/api/properties/${propertyId}/payment-account`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${getToken()}` },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showError('Could not save account details', data.error || 'Please check the details and try again.');
+                return;
+            }
+
+            const qrFile = document.getElementById('pa_upi_qr').files[0];
+            if (qrFile) {
+                const form = new FormData();
+                form.append('qr', qrFile);
+                const qrRes = await fetch(`/admin/api/properties/${propertyId}/payment-account/qr`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${getToken()}` },
+                    body: form
+                });
+                const qrData = await qrRes.json();
+                if (!qrRes.ok) {
+                    showError('Account saved, QR not uploaded', qrData.error || 'The QR image could not be uploaded.');
+                }
+            }
+            await loadPaymentAccount();
+        } catch (error) {
+            handleNetworkError(error);
+        } finally {
+            saveBtn.disabled = false;
+        }
+    });
+
+    document.addEventListener('DOMContentLoaded', loadPaymentAccount);
+
+    // ---- Rates: Members and Non members are required and start at the standard rate ----
+    const FIXED_RATE_LABELS = ['Members', 'Non members'];
+
+    function createRateRow(labelText, amountValue, fixed, synced) {
+        const row = document.createElement('div');
+        row.className = 'rate-row';
+
+        const label = document.createElement('input');
+        label.type = 'text';
+        label.className = 'form-control rate-label';
+        label.maxLength = 100;
+        label.placeholder = 'Label, e.g. Banquet hall';
+        label.value = labelText;
+        label.readOnly = fixed;
+
+        const amount = document.createElement('input');
+        amount.type = 'number';
+        amount.className = 'form-control rate-amount';
+        amount.min = '1';
+        amount.step = '0.01';
+        amount.placeholder = 'Amount (INR)';
+        amount.value = amountValue;
+        amount.required = fixed;
+
+        row.append(label, amount);
+
+        if (fixed) {
+            row.dataset.fixed = 'true';
+            row.dataset.synced = synced ? 'true' : 'false';
+            // Once an admin edits a fixed amount, it stops following the standard rate.
+            amount.addEventListener('input', () => { row.dataset.synced = 'false'; });
+        } else {
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'btn-secondary rate-remove';
+            remove.setAttribute('aria-label', 'Remove rate');
+            remove.textContent = 'Remove';
+            remove.addEventListener('click', () => row.remove());
+            row.append(remove);
+        }
+
+        return row;
+    }
+
+    function loadRates(rates, standardRate) {
+        const list = document.getElementById('ratesList');
+        list.innerHTML = '';
+        const isFixed = (label) => FIXED_RATE_LABELS.some(f => f.toLowerCase() === String(label).toLowerCase());
+
+        FIXED_RATE_LABELS.forEach(fixedLabel => {
+            const match = rates.find(r => String(r.label).toLowerCase() === fixedLabel.toLowerCase());
+            list.appendChild(createRateRow(fixedLabel, match ? match.amount : (standardRate || ''), true, !match));
+        });
+        rates
+            .filter(r => !isFixed(r.label))
+            .forEach(r => list.appendChild(createRateRow(r.label, r.amount, false, false)));
+    }
+
+    function addRateRow(labelText = '', amountValue = '') {
+        document.getElementById('ratesList').appendChild(createRateRow(labelText, amountValue, false, false));
+    }
+
+    function syncFixedRates() {
+        const standard = document.getElementById('price_per_day').value;
+        document.querySelectorAll('#ratesList .rate-row[data-fixed="true"][data-synced="true"] .rate-amount')
+            .forEach(input => { input.value = standard; });
+    }
+
+    function collectRates() {
+        return Array.from(document.querySelectorAll('#ratesList .rate-row'))
+            .map(row => ({
+                label: row.querySelector('.rate-label').value.trim(),
+                amount: row.querySelector('.rate-amount').value
+            }))
+            .filter(r => r.label !== '' || r.amount !== '');
+    }
+
+    document.getElementById('addRateBtn').addEventListener('click', () => addRateRow());
+    document.getElementById('price_per_day').addEventListener('input', syncFixedRates);
+    loadRates([], '');
+
+    // Block file and image uploads: Trix would otherwise embed them inline as data URLs.
+    document.addEventListener('trix-file-accept', (event) => event.preventDefault());
+
     const propertyId = document.getElementById('propertyId').value;
     const MAX_IMAGE_MB = 5;
     let imageRowCount = 1;
@@ -323,7 +632,15 @@
             document.getElementById('address').value = p.address || '';
             document.getElementById('map_url').value = p.map_url || '';
             document.getElementById('amenities').value = Array.isArray(p.amenities) ? p.amenities.join(', ') : '';
-            document.getElementById('description').value = p.description || '';
+            loadRates(p.rates || [], p.price_per_day);
+            const descriptionHtml = p.description || '';
+            document.getElementById('description').value = descriptionHtml;
+            const trixEl = document.querySelector('trix-editor');
+            if (trixEl.editor) {
+                trixEl.editor.loadHTML(descriptionHtml);
+            } else {
+                trixEl.addEventListener('trix-initialize', () => trixEl.editor.loadHTML(descriptionHtml), { once: true });
+            }
             document.getElementById('min_stay_days').value = p.min_stay_days || 1;
             document.getElementById('max_stay_days').value = p.max_stay_days || 30;
             document.getElementById('advance_booking_days').value = p.advance_booking_days || 90;
@@ -545,7 +862,8 @@
             maintenance_days: document.getElementById('maintenance_days').value,
             status: document.getElementById('status').value,
             is_available: document.getElementById('is_available').checked,
-            unavailable_reason: document.getElementById('unavailable_reason').value.trim()
+            unavailable_reason: document.getElementById('unavailable_reason').value.trim(),
+            rates: collectRates()
         };
 
         try {

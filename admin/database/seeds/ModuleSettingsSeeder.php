@@ -28,7 +28,7 @@ class ModuleSettingsSeeder extends AbstractSeed
             ['key' => 'id_proof_retention_days', 'value' => '30', 'is_secret' => 0],
             ['key' => 'cancelled_expired_id_retention_days', 'value' => '15', 'is_secret' => 0],
             ['key' => 'payment_proof_retention_days', 'value' => '90', 'is_secret' => 0],
-            ['key' => 'guest_min_lead_days', 'value' => '1', 'is_secret' => 0],
+            ['key' => 'guest_min_lead_days', 'value' => '3', 'is_secret' => 0],
             ['key' => 'smtp_host', 'value' => '', 'is_secret' => 0],
             ['key' => 'smtp_port', 'value' => '587', 'is_secret' => 0],
             ['key' => 'smtp_encryption', 'value' => 'tls', 'is_secret' => 0],
@@ -39,6 +39,7 @@ class ModuleSettingsSeeder extends AbstractSeed
             ['key' => 'dev_mode', 'value' => 'false', 'is_secret' => 0],
             ['key' => 'smtp_debug_errors', 'value' => 'false', 'is_secret' => 0],
             ['key' => 'dev_mode_send_email', 'value' => 'false', 'is_secret' => 0],
+            ['key' => 'show_unavailable_dates', 'value' => 'false', 'is_secret' => 0],
             ['key' => 'dev_mode_banner_text', 'value' => 'DEV MODE IS ON. Bookings and payments made on this site are NOT VALID.', 'is_secret' => 0],
         ];
 

@@ -74,7 +74,7 @@ class AvailabilityService
         }
 
         $todayDate = ($today ?? Carbon::today())->copy()->startOfDay();
-        $minLeadDays = max(0, ModuleSetting::getInt(ModuleSetting::KEY_GUEST_MIN_LEAD_DAYS, 1));
+        $minLeadDays = max(0, ModuleSetting::getInt(ModuleSetting::KEY_GUEST_MIN_LEAD_DAYS, 3));
         $earliestCheckIn = $todayDate->copy()->addDays($minLeadDays);
 
         if ($checkIn->lt($earliestCheckIn)) {

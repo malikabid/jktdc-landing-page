@@ -57,6 +57,7 @@ class BookingManager {
       }
       const propData = await propRes.json();
       this.property = propData.property;
+      this.paymentAccount = propData.payment_account || null;
 
       const availRes = await fetch(`/admin/api/public/properties/${this.property.id}/availability`);
       if (availRes.ok) {
@@ -118,9 +119,21 @@ class BookingManager {
 
     document.getElementById('propertyTitle').textContent = `${p.title} - ${p.typeLabel}`;
     document.getElementById('propertyMeta').textContent =
-      `${p.district} | Capacity ${p.capacity} guests | Rs ${Number(p.pricePerDay).toLocaleString('en-IN')} per day`;
+      `${p.district} | Capacity ${p.capacity} guests`;
     document.getElementById('propertyAddress').textContent = p.address || '';
-    document.getElementById('propertyDescription').textContent = p.description || '';
+
+    document.getElementById('propertyRates').innerHTML = this.renderRatesList(p);
+    document.getElementById('propertyAccount').innerHTML = this.renderAccountDetails(this.paymentAccount);
+    // Descriptions are HTML from the admin Trix editor. Sanitise before rendering;
+    // fall back to plain text if DOMPurify failed to load.
+    const descriptionEl = document.getElementById('propertyDescription');
+    if (window.DOMPurify) {
+      descriptionEl.innerHTML = window.DOMPurify.sanitize(p.description || '');
+    } else {
+      descriptionEl.textContent = p.description || '';
+    }
+    // Hide the grey block when there is no visible text (Trix can save empty markup such as <div><br></div>).
+    descriptionEl.hidden = descriptionEl.textContent.trim() === '';
 
     const mapLink = document.getElementById('propertyMapLink');
     if (p.mapUrl) {
@@ -143,8 +156,8 @@ class BookingManager {
     if (!p.isAvailable) {
       blockedEl.innerHTML = `<div class="booking-alert booking-alert--error">This property is currently unavailable${p.unavailableReason ? ': ' + this.escapeHtml(p.unavailableReason) : '.'}</div>`;
       document.getElementById('bookingForm').querySelectorAll('input, button').forEach(el => { el.disabled = true; });
-    } else if (this.config?.dev_mode === true && ranges.length > 0) {
-      // The raw blocked-range list is a Dev Mode aid. Production guests see only the calendar.
+    } else if (this.config?.show_unavailable_dates === true && ranges.length > 0) {
+      // Shown in Dev Mode, or when the admin 'Show unavailable dates to guests' setting is on. Otherwise guests see only the calendar.
       blockedEl.innerHTML = `
         <strong>Unavailable Dates:</strong>
         <ul class="booking-blocked-list">
@@ -155,7 +168,7 @@ class BookingManager {
       blockedEl.innerHTML = '';
     }
 
-    const leadDays = this.config?.guest_min_lead_days ?? 1;
+    const leadDays = this.config?.guest_min_lead_days ?? 3;
     const today = new Date();
     const pad = (n) => String(n).padStart(2, '0');
     const toYmd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -176,9 +189,56 @@ class BookingManager {
         maintenanceDays: p.maintenanceDays,
       });
     }
+  }
 
-    const guestsInput = document.getElementById('guestsCount');
-    guestsInput.max = p.capacity;
+  // One total per rate (rate x nights). The submitted booking still uses the standard rate until the backend rule is confirmed.
+  renderRateTotals(nights) {
+    const rates = Array.isArray(this.property?.rates) && this.property.rates.length > 0
+      ? this.property.rates
+      : [{ label: 'Standard rate', amount: this.property?.pricePerDay }];
+    const items = rates.map(r =>
+      `<li><span>${this.escapeHtml(r.label)}</span>: <strong>Rs ${(nights * Number(r.amount)).toLocaleString('en-IN')}</strong></li>`
+    ).join('');
+    return `<ul class="property-rates">${items}</ul>`;
+  }
+
+  renderAccountDetails(acc) {
+    if (!acc) {
+      return '';
+    }
+    const rows = [
+      ['Account name', acc.account_name],
+      ['Account number', acc.account_number],
+      ['Bank and Branch', acc.bank_branch],
+      ['IFSC Code', acc.ifsc],
+      ['UPI ID', acc.upi_id],
+      ['UPI Number', acc.upi_number],
+    ].filter(([, value]) => value);
+    const items = rows.map(([label, value]) =>
+      `<li><span>${this.escapeHtml(label)}</span>: <strong>${this.escapeHtml(value)}</strong></li>`
+    ).join('');
+    const qr = acc.upi_qr_url
+      ? `<img src="${this.escapeHtml(acc.upi_qr_url)}" alt="UPI QR code" style="max-width:180px;margin-top:8px;">`
+      : '';
+    return `<div class="property-description property-rates-box">
+      <p class="property-rates-title">Account Details:</p>
+      <ul class="property-rates">${items}</ul>
+      ${qr}
+    </div>`;
+  }
+
+  renderRatesList(p) {
+    // Every rate is shown as a bullet. Falls back to the booking rate when none are set.
+    const rates = Array.isArray(p.rates) && p.rates.length > 0
+      ? p.rates
+      : [{ label: 'Standard rate per day', amount: p.pricePerDay }];
+    const items = rates.map(r =>
+      `<li><span>${this.escapeHtml(r.label)}</span>: <strong>Rs ${Number(r.amount).toLocaleString('en-IN')}</strong></li>`
+    ).join('');
+    return `<div class="property-description property-rates-box">
+      <p class="property-rates-title">Ratelist:</p>
+      <ul class="property-rates">${items}</ul>
+    </div>`;
   }
 
   bindForm() {
@@ -200,18 +260,66 @@ class BookingManager {
         totalEl.textContent = 'Check-out date must be after check-in date.';
         return;
       }
-      const total = nights * Number(this.property.pricePerDay);
-      totalEl.textContent = `Total: Rs ${total.toLocaleString('en-IN')} (${nights} day${nights === 1 ? '' : 's'})`;
+      totalEl.innerHTML = `<strong>Total (${nights} day${nights === 1 ? '' : 's'}):</strong>${this.renderRateTotals(nights)}`;
     };
 
     checkInEl.addEventListener('change', updateTotal);
     checkOutEl.addEventListener('change', updateTotal);
 
     document.getElementById('sendOtpBtn').addEventListener('click', () => this.sendOtp());
+    this.setBookEnabled(false);
+    const otpInputEl = document.getElementById('otpCode');
+    const emailInputEl = document.getElementById('guestEmail');
+    if (otpInputEl) {
+      otpInputEl.addEventListener('input', () => this.onOtpInput());
+    }
+    emailInputEl.addEventListener('input', () => this.setBookEnabled(false));
     document.getElementById('bookingForm').addEventListener('submit', (e) => {
       e.preventDefault();
       this.submitBooking();
     });
+  }
+
+  // "Book now" stays disabled until the code is verified with the server.
+  setBookEnabled(enabled) {
+    this.otpVerified = enabled;
+    const btn = document.getElementById('bookNowBtn');
+    if (btn) {
+      btn.disabled = !enabled;
+    }
+  }
+
+  async onOtpInput() {
+    const otpInput = document.getElementById('otpCode');
+    const code = otpInput.value.trim();
+    const email = document.getElementById('guestEmail').value.trim();
+    this.setBookEnabled(false);
+    if (!/^\d{6}$/.test(code) || !email) {
+      return;
+    }
+
+    const requestId = (this.otpRequestId || 0) + 1;
+    this.otpRequestId = requestId;
+    try {
+      const res = await fetch('/admin/api/public/bookings/otp/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, otp_code: code })
+      });
+      const data = await res.json();
+      // Ignore a reply for a code the guest has since changed.
+      if (requestId !== this.otpRequestId) {
+        return;
+      }
+      if (res.ok && data.success) {
+        this.setBookEnabled(true);
+        this.showFormMessage('Code verified. You can now click Book now.');
+      } else {
+        this.showFormMessage(data.error || 'Incorrect verification code.', true);
+      }
+    } catch (err) {
+      this.showFormMessage('Network error while checking the verification code.', true);
+    }
   }
 
   showFormMessage(message, isError = false) {
@@ -288,7 +396,6 @@ class BookingManager {
     formData.append('guest_name', document.getElementById('guestName').value.trim());
     formData.append('phone', document.getElementById('guestPhone').value.trim());
     formData.append('email', document.getElementById('guestEmail').value.trim());
-    formData.append('guests_count', document.getElementById('guestsCount').value);
     formData.append('purpose', document.getElementById('bookingPurpose').value.trim());
     formData.append('otp_code', otpCode);
     formData.append('id_proof', idFile);
@@ -308,7 +415,7 @@ class BookingManager {
     } catch (err) {
       this.showFormMessage('Network error while submitting booking.', true);
     } finally {
-      btn.disabled = false;
+      btn.disabled = !this.otpVerified;
       btn.textContent = 'Book now';
     }
   }
@@ -337,12 +444,14 @@ class BookingManager {
     const paymentHtml = pay ? `
       <div class="booking-payment-box">
         <strong>Offline Payment Instructions</strong>
-        <p style="margin:6px 0;">Pay <strong>Rs ${Number(b.totalAmount).toLocaleString('en-IN')}</strong> before hold expiry, then send your UTR and screenshot below.</p>
+        <p style="margin:6px 0;">Make the payment before hold expiry, then send your UTR and screenshot below.</p>
         <div><strong>Account Name:</strong> ${this.escapeHtml(pay.bank_account_name)}</div>
         <div><strong>Bank:</strong> ${this.escapeHtml(pay.bank_name)}</div>
         <div><strong>Account Number:</strong> ${this.escapeHtml(pay.bank_account_number)}</div>
         <div><strong>IFSC:</strong> ${this.escapeHtml(pay.bank_ifsc)}</div>
         <div><strong>UPI ID:</strong> ${this.escapeHtml(pay.upi_id)}</div>
+        ${pay.upi_number ? `<div><strong>UPI Number:</strong> ${this.escapeHtml(pay.upi_number)}</div>` : ''}
+        ${pay.upi_qr_url ? `<div style="margin-top:8px;"><img src="${this.escapeHtml(pay.upi_qr_url)}" alt="UPI QR code" style="max-width:180px;"></div>` : ''}
       </div>
       ${proofHtml}
     ` : '';
@@ -356,7 +465,7 @@ class BookingManager {
       </div>
       <div><strong>Status:</strong> ${this.escapeHtml(b.statusLabel)}</div>
       <div><strong>Dates:</strong> ${this.escapeHtml(b.checkIn)} to ${this.escapeHtml(b.checkOut)} (${b.nights} days)</div>
-      <div><strong>Total:</strong> Rs ${Number(b.totalAmount).toLocaleString('en-IN')}</div>
+      <div><strong>Total (${b.nights} day${b.nights === 1 ? '' : 's'}):</strong>${this.renderRateTotals(b.nights)}</div>
       ${paymentHtml}
       <a class="booking-btn" style="width:100%;margin-top:10px;" href="${this.escapeHtml(statusUrl)}">
         Check Booking Status

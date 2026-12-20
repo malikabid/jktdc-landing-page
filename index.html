@@ -15,8 +15,8 @@
 
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/slick-carousel/1.8.1/slick.min.css" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/slick-carousel/1.8.1/slick-theme.min.css" />
-  <link rel="stylesheet" href="pub/css/theme.css?v=474541e3" />
-  <link rel="stylesheet" href="pub/css/style.css?v=474541e3" />
+  <link rel="stylesheet" href="pub/css/theme.css?v=1d7a496a" />
+  <link rel="stylesheet" href="pub/css/style.css?v=1d7a496a" />
   
   <!-- Preload first hero image for faster initial render -->
   <link rel="preload" as="image" href="pub/images/slider/photo_3.webp" type="image/webp" />
@@ -71,18 +71,30 @@
       </div> -->
     </div>
     
-    <!-- Quick Booking Card: Gulmarg Gondola Tickets (overlays hero banner) -->
-    <div class="quick-booking-card">
-      <div class="quick-booking-subtitle">Scan to book <br/> Gulmarg Gondola Tickets</div>
-      <hr class="quick-booking-divider" />
-      <div class="quick-booking-qr-container">
-        <img src="/pub/images/jkccc_booking_qr.jpeg" alt="JKCCC Ski Pass Booking QR" loading="lazy" />
-      </div>
-    </div>
-
     <!-- Hero Social Links -->
     <div class="hero-social-wrapper">
       <div class="content-container">
+        <!-- Quick Booking Cards (side by side) -->
+        <div class="quick-booking-pair">
+          <!-- Quick Booking Card: Gulmarg Gondola Tickets -->
+          <div class="quick-booking-card">
+            <div class="quick-booking-subtitle">Scan to book <br/> Gulmarg Gondola Tickets</div>
+            <hr class="quick-booking-divider" />
+            <div class="quick-booking-qr-container">
+              <img src="/pub/images/jkccc_booking_qr.jpeg" alt="JKCCC Ski Pass Booking QR" loading="lazy" />
+            </div>
+          </div>
+
+          <!-- Quick Booking Card: Booking module (Marriage Halls and Tourist Huts); shown by header.js only when the module is enabled -->
+          <div class="quick-booking-card booking-module-qr" hidden>
+            <div class="quick-booking-subtitle">Scan to book <br/> Marriage Halls &amp; Tourist Huts</div>
+            <hr class="quick-booking-divider" />
+            <div class="quick-booking-qr-container">
+              <img src="/pub/images/booking_module_qr.png" alt="Book Marriage Halls and Tourist Huts QR" loading="lazy" />
+            </div>
+          </div>
+        </div>
+
         <div class="hero-social-bar">
           <a href="https://x.com/jandktourism" class="social-x" target="_blank" rel="noopener noreferrer" aria-label="Twitter">
             <i class="fa-brands fa-x-twitter"></i> <span>Follow us on X (Twitter)</span>
@@ -209,7 +221,25 @@
         <section class="content-section">
           <div class="content-columns">
             <!-- Left Column: Notifications and Announcements -->
-            <div class="notification-column split-rows">
+            <!-- Booking QR cards for mobile (shown above Notifications on phones only) -->
+          <div class="quick-booking-pair quick-booking-pair--mobile">
+            <div class="quick-booking-card">
+              <div class="quick-booking-subtitle">Scan to book <br/> Gulmarg Gondola Tickets</div>
+              <hr class="quick-booking-divider" />
+              <div class="quick-booking-qr-container">
+                <img src="/pub/images/jkccc_booking_qr.jpeg" alt="JKCCC Ski Pass Booking QR" loading="lazy" />
+              </div>
+            </div>
+            <div class="quick-booking-card booking-module-qr" hidden>
+              <div class="quick-booking-subtitle">Scan to book <br/> Marriage Halls &amp; Tourist Huts</div>
+              <hr class="quick-booking-divider" />
+              <div class="quick-booking-qr-container">
+                <img src="/pub/images/booking_module_qr.png" alt="Book Marriage Halls and Tourist Huts QR" loading="lazy" />
+              </div>
+            </div>
+          </div>
+
+          <div class="notification-column split-rows">
               <div class="notification-top">
                 <div class="column-header">
                   <h2>Notifications and Announcements</h2>
@@ -229,7 +259,7 @@
               </div>
             </div>
             <!-- Right Column: Inauguration Events -->
-            <div class="events-column">
+            <div class="events-column" id="events-section">
               <div class="column-header">
                 <h2>Events and Occasions</h2>
               </div>
@@ -415,15 +445,15 @@
 
   <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/slick-carousel/1.8.1/slick.min.js"></script>
-  <script src="pub/js/theme-switcher.js?v=474541e3"></script>
-  <script src="pub/js/header.js?v=474541e3"></script>
-  <script src="pub/js/slider.js?v=474541e3"></script>
-  <script src="pub/js/notifications-scroll.js?v=474541e3"></script>
-  <script src="pub/js/notifications-manager.js?v=474541e3"></script>
-  <script src="pub/js/service-cards-loader.js?v=474541e3"></script>
-  <script src="pub/js/events-manager.js?v=474541e3"></script>
-  <script src="pub/js/video-modal.js?v=474541e3"></script>
-  <script src="pub/js/youtube-feed-loader.js?v=474541e3"></script>
+  <script src="pub/js/theme-switcher.js?v=1d7a496a"></script>
+  <script src="pub/js/header.js?v=1d7a496a"></script>
+  <script src="pub/js/slider.js?v=1d7a496a"></script>
+  <script src="pub/js/notifications-scroll.js?v=1d7a496a"></script>
+  <script src="pub/js/notifications-manager.js?v=1d7a496a"></script>
+  <script src="pub/js/service-cards-loader.js?v=1d7a496a"></script>
+  <script src="pub/js/events-manager.js?v=1d7a496a"></script>
+  <script src="pub/js/video-modal.js?v=1d7a496a"></script>
+  <script src="pub/js/youtube-feed-loader.js?v=1d7a496a"></script>
   
   <script>
     // Initialize homepage notifications and events when DOM is ready

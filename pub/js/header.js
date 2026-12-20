@@ -115,6 +115,14 @@ async function fetchBookingConfig() {
     }
 }
 
+// Booking QR cards (marked .booking-module-qr, hidden by default) show only while the module is enabled.
+function maybeShowBookingModuleQr(cfg) {
+    if (!cfg || cfg.module_enabled !== true) return;
+    document.querySelectorAll('.booking-module-qr').forEach((el) => {
+        el.hidden = false;
+    });
+}
+
 function maybeInjectBookingNav(cfg) {
     if (!cfg || cfg.module_enabled !== true) return;
 
@@ -169,6 +177,7 @@ async function initialize() {
     await loadComponent('/pub/pages/footer.html', 'footer-placeholder');
     const bookingConfig = await fetchBookingConfig();
     maybeInjectBookingNav(bookingConfig);
+    maybeShowBookingModuleQr(bookingConfig);
     maybeShowDevModeBanner(bookingConfig);
 
     // Wait for DOM to be ready

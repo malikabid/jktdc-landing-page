@@ -40,6 +40,7 @@ class ModuleSetting extends Model
     public const KEY_DEV_MODE = 'dev_mode';
     public const KEY_DEV_MODE_BANNER_TEXT = 'dev_mode_banner_text';
     public const KEY_DEV_MODE_SEND_EMAIL = 'dev_mode_send_email';
+    public const KEY_SHOW_UNAVAILABLE_DATES = 'show_unavailable_dates';
     public const DEV_MODE_BANNER_TEXT_DEFAULT = 'DEV MODE IS ON. Bookings and payments made on this site are NOT VALID.';
     public const DEV_MODE_BANNER_TEXT_MAX_LENGTH = 200;
     public const KEY_ID_PROOF_RETENTION_DAYS = 'id_proof_retention_days';
@@ -68,6 +69,7 @@ class ModuleSetting extends Model
         self::KEY_GUEST_MIN_LEAD_DAYS,
         self::KEY_DEV_MODE,
         self::KEY_DEV_MODE_BANNER_TEXT,
+        self::KEY_SHOW_UNAVAILABLE_DATES,
     ];
 
     public const DEFAULTS = [
@@ -84,11 +86,12 @@ class ModuleSetting extends Model
         self::KEY_DEV_MODE => 'false',
         self::KEY_DEV_MODE_BANNER_TEXT => self::DEV_MODE_BANNER_TEXT_DEFAULT,
         self::KEY_DEV_MODE_SEND_EMAIL => 'false',
+        self::KEY_SHOW_UNAVAILABLE_DATES => 'false',
         self::KEY_SMTP_DEBUG_ERRORS => 'false',
         self::KEY_ID_PROOF_RETENTION_DAYS => '30',
         self::KEY_CANCELLED_EXPIRED_ID_RETENTION_DAYS => '15',
         self::KEY_PAYMENT_PROOF_RETENTION_DAYS => '90',
-        self::KEY_GUEST_MIN_LEAD_DAYS => '1',
+        self::KEY_GUEST_MIN_LEAD_DAYS => '3',
         self::KEY_SMTP_HOST => '',
         self::KEY_SMTP_PORT => '587',
         self::KEY_SMTP_ENCRYPTION => 'tls',
@@ -139,9 +142,10 @@ class ModuleSetting extends Model
             'offline_payment_enabled' => self::getBool(self::KEY_OFFLINE_PAYMENT_ENABLED, true),
             'hold_hours' => self::getInt(self::KEY_HOLD_HOURS, 24),
             'otp_expiry_minutes' => self::getInt(self::KEY_OTP_EXPIRY_MINUTES, 10),
-            'guest_min_lead_days' => self::getInt(self::KEY_GUEST_MIN_LEAD_DAYS, 1),
+            'guest_min_lead_days' => self::getInt(self::KEY_GUEST_MIN_LEAD_DAYS, 3),
             'dev_mode' => self::getBool(self::KEY_DEV_MODE, false),
             'dev_mode_banner_text' => self::getDevModeBannerText(),
+            'show_unavailable_dates' => self::getBool(self::KEY_SHOW_UNAVAILABLE_DATES, false),
         ];
     }
 

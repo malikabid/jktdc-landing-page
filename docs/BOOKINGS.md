@@ -101,7 +101,8 @@ Settings are stored in `module_settings`, seeded by `ModuleSettingsSeeder` (25 k
 | `id_proof_retention_days` | `30` | integer `1..365` | Days after `check_out` before `completed` booking ID file deletion |
 | `cancelled_expired_id_retention_days` | `15` | integer `1..365` | Days after entering `cancelled`/`expired` (from `booking_events`, falling back to `updated_at`) before ID file deletion |
 | `payment_proof_retention_days` | `90` | integer `1..365` | Days after `check_out` (`completed`) or entering `cancelled`/`expired` before payment screenshot deletion |
-| `guest_min_lead_days` | `1` | integer `1..30` | Minimum days ahead a guest may book |
+| `guest_min_lead_days` | `3` | integer `1..30` | Minimum days ahead a guest may book |
+| `show_unavailable_dates` | `false` | boolean | Lists blocked date ranges on property pages for guests. Independent of Dev Mode |
 | `smtp_host` | `""` | hostname / IP | SMTP server host |
 | `smtp_port` | `587` | integer `1..65535` | SMTP port |
 | `smtp_encryption` | `tls` | `tls`, `ssl`, or `none` | `none` disables PHPMailer AutoTLS |
@@ -110,7 +111,7 @@ Settings are stored in `module_settings`, seeded by `ModuleSettingsSeeder` (25 k
 | `mail_from_address` | `""` | valid email address | Sender address used by `Mailer` |
 | `mail_from_name` | `Kashmir Tourism` | string | Sender display name |
 
-Public config endpoint `GET /admin/api/public/booking-config` exposes **only** `module_enabled`, `offline_payment_enabled`, `hold_hours`, `otp_expiry_minutes`, `guest_min_lead_days`, `dev_mode`, and `dev_mode_banner_text` (the last two drive the public Dev Mode notice). Bank, UPI, SMTP, and retention settings are never exposed before OTP verification + booking creation (and SMTP/retention never at all).
+Public config endpoint `GET /admin/api/public/booking-config` exposes **only** `module_enabled`, `offline_payment_enabled`, `hold_hours`, `otp_expiry_minutes`, `guest_min_lead_days`, `dev_mode`, `dev_mode_banner_text`, and `show_unavailable_dates` (the last two drive the public Dev Mode notice). Bank and UPI details are exposed only on `GET /admin/api/public/properties/{slug}` as `payment_account` (the property's own account, or the global account as fallback), so the property page can show them. SMTP and retention settings are never exposed. The same `payment_account` block is returned by the booking status lookup while the booking is `pending_payment`, so the status page can show it beside the rate totals. The global account number is shown there too, as decided for the property page.
 
 ---
 
@@ -164,6 +165,7 @@ All public write routes and `POST /admin/api/booking-settings/test-email` use da
 | Action | Bucket Limit | Window |
 | --- | --- | --- |
 | Send Email OTP (`POST /admin/api/public/bookings/otp`) | 5 / email, 20 / IP | 1 hour |
+| Verify Email OTP (`POST /admin/api/public/bookings/otp/verify`) | 30 / email, 60 / IP | 1 hour |
 | Create Booking (`POST /admin/api/public/bookings`) | 10 / IP | 1 hour |
 | Booking Lookup (`POST /admin/api/public/bookings/lookup`) | 20 / IP | 1 hour |
 | Upload Payment Proof (`POST /admin/api/public/bookings/{ref}/proof`) | 10 / IP | 1 hour |

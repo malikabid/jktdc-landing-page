@@ -273,6 +273,7 @@ return function (App $app) {
         $group->delete('/{id}', 'App\Controllers\PropertyController:destroy');
         $group->post('/{id}/images', 'App\Controllers\PropertyController:uploadImage');
         $group->delete('/{id}/images/{imageId}', 'App\Controllers\PropertyController:deleteImage');
+        $group->get('/{id}/payment-account', 'App\Controllers\PropertyPaymentAccountController:show');
         $group->get('/{id}/blackouts', 'App\Controllers\PropertyController:listBlackouts');
         $group->post('/{id}/blackouts', 'App\Controllers\PropertyController:storeBlackout');
         $group->put('/{id}/blackouts/{blackoutId}', 'App\Controllers\PropertyController:updateBlackout');
@@ -284,6 +285,12 @@ return function (App $app) {
         $group->get('', 'App\Controllers\BookingSettingsController:index');
         $group->put('', 'App\Controllers\BookingSettingsController:update');
         $group->post('/test-email', 'App\Controllers\BookingSettingsController:sendTestEmail');
+    })->add('App\Middleware\SuperAdminMiddleware')->add('App\Middleware\AuthMiddleware');
+
+    // Payment account writes redirect guest payments, so they are super admin only.
+    $app->group('/api/properties', function ($group) {
+        $group->put('/{id}/payment-account', 'App\Controllers\PropertyPaymentAccountController:update');
+        $group->post('/{id}/payment-account/qr', 'App\Controllers\PropertyPaymentAccountController:uploadQr');
     })->add('App\Middleware\SuperAdminMiddleware')->add('App\Middleware\AuthMiddleware');
 
     // Booking management routes (Admin only)
@@ -307,6 +314,7 @@ return function (App $app) {
     $app->get('/api/public/properties/{id}/availability', 'App\Controllers\BookingController:publicAvailability');
     $app->get('/api/public/properties/{slug}', 'App\Controllers\BookingController:publicProperty');
     $app->post('/api/public/bookings/otp', 'App\Controllers\BookingController:requestOtp');
+    $app->post('/api/public/bookings/otp/verify', 'App\Controllers\BookingController:verifyOtp');
     $app->post('/api/public/bookings', 'App\Controllers\BookingController:store');
     $app->post('/api/public/bookings/lookup', 'App\Controllers\BookingController:lookup');
     $app->post('/api/public/bookings/{ref}/proof', 'App\Controllers\BookingController:uploadProof');

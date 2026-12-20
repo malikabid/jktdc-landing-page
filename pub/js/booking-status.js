@@ -140,7 +140,7 @@ class BookingStatusManager {
         ${this.escapeHtml(b.checkIn)} to ${this.escapeHtml(b.checkOut)} (${b.nights} days) |
         Total Rs ${Number(b.totalAmount).toLocaleString('en-IN')}
       </div>
-      ${b.status === 'pending_payment' ? this.renderRateTotals(b.nights, p, b.pricePerDay) : ''}
+      ${b.status === 'pending_payment' ? this.renderPaymentGrid(b, p, data.payment_account) : ''}
       ${b.paymentReference ? `<div><strong>Payment Reference:</strong> ${this.escapeHtml(b.paymentReference)}</div>` : ''}
       ${cancelHtml}
       ${paymentHtml}
@@ -190,6 +190,40 @@ class BookingStatusManager {
     }
 
     await this.lookupBooking();
+  }
+
+  // Pending payment: rate totals on the left, account details on the right (stacked on mobile).
+  renderPaymentGrid(b, p, account) {
+    const accountHtml = this.renderAccountDetails(account);
+    return `<div class="booking-pay-grid">
+      <div>${this.renderRateTotals(b.nights, p, b.pricePerDay)}</div>
+      ${accountHtml ? `<div>${accountHtml}</div>` : ''}
+    </div>`;
+  }
+
+  renderAccountDetails(acc) {
+    if (!acc) {
+      return '';
+    }
+    const rows = [
+      ['Account name', acc.account_name],
+      ['Account number', acc.account_number],
+      ['Bank and Branch', acc.bank_branch],
+      ['IFSC Code', acc.ifsc],
+      ['UPI ID', acc.upi_id],
+      ['UPI Number', acc.upi_number],
+    ].filter(([, value]) => value);
+    const items = rows.map(([label, value]) =>
+      `<li><span>${this.escapeHtml(label)}</span>: <strong>${this.escapeHtml(value)}</strong></li>`
+    ).join('');
+    const qr = acc.upi_qr_url
+      ? `<img src="${this.escapeHtml(acc.upi_qr_url)}" alt="UPI QR code" style="max-width:180px;margin-top:8px;">`
+      : '';
+    return `<div class="property-description property-rates-box">
+      <p class="property-rates-title">Account Details:</p>
+      <ul class="property-rates">${items}</ul>
+      ${qr}
+    </div>`;
   }
 
   // Pending payment: one line per rate (rate x nights). Charged amount is still the booking total.

@@ -236,13 +236,15 @@ final class BookingFlowTest extends BookingAppTestCase
         $okLookupJson = $this->decodeJson($okLookup);
         $this->assertArrayNotHasKey('id_proof_path', $okLookupJson['booking']);
         $this->assertArrayNotHasKey('payment_instructions', $okLookupJson);
+        // Account details are shown on the status page while payment is pending (decided for guests).
+        // The legacy bank keys stay out of the top level and the booking block.
         foreach (['bank_account_name', 'bank_name', 'bank_account_number', 'bank_ifsc', 'upi_id'] as $bankKey) {
             $this->assertArrayNotHasKey($bankKey, $okLookupJson);
             $this->assertArrayNotHasKey($bankKey, $okLookupJson['booking']);
-            $this->assertStringNotContainsString($bankKey, $okLookupBody);
         }
-        $this->assertStringNotContainsString('001122334455', $okLookupBody);
-        $this->assertStringNotContainsString('dotk@jkb', $okLookupBody);
+        $this->assertSame('001122334455', $okLookupJson['payment_account']['account_number']);
+        $this->assertSame('dotk@jkb', $okLookupJson['payment_account']['upi_id']);
+        $this->assertStringNotContainsString('smtp', strtolower($okLookupBody));
 
         // Upload payment proof -> transitions to processing
         $proofRes = $this->request(

@@ -658,6 +658,9 @@ class BookingController
                     'amount' => (float) $r->amount,
                 ])->values()->toArray(),
             ] : null,
+            'payment_account' => $booking->status === Booking::STATUS_PENDING_PAYMENT && $booking->property
+                ? $this->publicPaymentAccount($booking->property)
+                : null,
             'events' => $booking->events->map(fn (BookingEvent $e) => $e->toPublicArray())->toArray(),
         ]);
     }

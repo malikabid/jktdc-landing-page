@@ -111,7 +111,7 @@ Settings are stored in `module_settings`, seeded by `ModuleSettingsSeeder` (25 k
 | `mail_from_address` | `""` | valid email address | Sender address used by `Mailer` |
 | `mail_from_name` | `Kashmir Tourism` | string | Sender display name |
 
-Public config endpoint `GET /admin/api/public/booking-config` exposes **only** `module_enabled`, `offline_payment_enabled`, `hold_hours`, `otp_expiry_minutes`, `guest_min_lead_days`, `dev_mode`, `dev_mode_banner_text`, and `show_unavailable_dates` (the last two drive the public Dev Mode notice). Bank and UPI details are exposed only on `GET /admin/api/public/properties/{slug}` as `payment_account` (the property's own account, or the global account as fallback), so the property page can show them. SMTP and retention settings are never exposed. The global account number is shown there too, as decided for the property page.
+Public config endpoint `GET /admin/api/public/booking-config` exposes **only** `module_enabled`, `offline_payment_enabled`, `hold_hours`, `otp_expiry_minutes`, `guest_min_lead_days`, `dev_mode`, `dev_mode_banner_text`, and `show_unavailable_dates` (the last two drive the public Dev Mode notice). Bank and UPI details are exposed only on `GET /admin/api/public/properties/{slug}` as `payment_account` (the property's own account, or the global account as fallback), so the property page can show them. SMTP and retention settings are never exposed. The same `payment_account` block is returned by the booking status lookup while the booking is `pending_payment`, so the status page can show it beside the rate totals. The global account number is shown there too, as decided for the property page.
 
 ---
 

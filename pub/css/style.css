@@ -3384,6 +3384,20 @@ aside .quick-booking-card {
   margin: 14px 0;
 }
 
+.booking-pay-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin: 6px 0 10px;
+}
+
+@media screen and (min-width: 768px) {
+  .booking-pay-grid {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+
 .booking-unavailable {
   background: var(--text-light);
   border: 1px solid var(--border-color);

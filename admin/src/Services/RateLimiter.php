@@ -18,6 +18,11 @@ class RateLimiter
     public const OTP_IP_MAX = 20;
     public const OTP_IP_WINDOW = 3600;
 
+    // Checks of a code (verify endpoint), counted separately from code requests.
+    public const OTP_VERIFY_IP_MAX = 60;
+    public const OTP_VERIFY_EMAIL_MAX = 30;
+    public const OTP_VERIFY_WINDOW = 3600;
+
     public const BOOKING_CREATE_IP_MAX = 10;
     public const BOOKING_CREATE_IP_WINDOW = 3600;
 

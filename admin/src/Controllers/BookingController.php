@@ -9,6 +9,7 @@ use App\Models\BookingEvent;
 use App\Models\BookingOtp;
 use App\Models\ModuleSetting;
 use App\Models\Property;
+use App\Models\PropertyRate;
 use App\Services\AvailabilityService;
 use App\Services\BookingStatusService;
 use App\Services\Mailer;
@@ -194,36 +195,68 @@ class BookingController
      */
     public function verifyOtp(Request $request, Response $response): Response
     {
+        if (!$this->isModuleEnabled()) {
+            return $this->json($response, ['error' => 'Online booking is currently unavailable.'], 503);
+        }
+
+        $ipLimit = $this->rateLimiter->attempt(
+            RateLimiter::key('otp_verify_ip', $this->getClientIp($request)),
+            RateLimiter::OTP_VERIFY_IP_MAX,
+            RateLimiter::OTP_VERIFY_WINDOW
+        );
+        if (!$ipLimit['allowed']) {
+            return $this->tooManyRequests($response, $ipLimit['retry_after']);
+        }
+
         $data = (array) ($request->getParsedBody() ?? []);
         $email = strtolower(trim((string) ($data['email'] ?? '')));
         $otpCode = trim((string) ($data['otp_code'] ?? ''));
 
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !preg_match('/^\d{6}$/', $otpCode)) {
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 255 || !preg_match('/^\d{6}$/', $otpCode)) {
             return $this->json($response, ['error' => 'Enter a valid email and the 6-digit code.'], 422);
         }
+
+        $emailLimit = $this->rateLimiter->attempt(
+            RateLimiter::key('otp_verify_email', $email),
+            RateLimiter::OTP_VERIFY_EMAIL_MAX,
+            RateLimiter::OTP_VERIFY_WINDOW
+        );
+        if (!$emailLimit['allowed']) {
+            return $this->tooManyRequests($response, $emailLimit['retry_after']);
+        }
+
+        // One generic message for "no code" and "wrong code", so the reply does not reveal a pending code.
+        $invalid = $this->json(
+            $response,
+            ['error' => 'The verification code is incorrect, expired, or locked. Request a new code if needed.'],
+            422
+        );
 
         $maxAttempts = max(1, ModuleSetting::getInt(ModuleSetting::KEY_OTP_MAX_ATTEMPTS, 5));
         $otp = BookingOtp::forEmail($email)->unconsumed()->orderBy('id', 'desc')->first();
 
         if (!$otp || $otp->isExpired() || $otp->isLocked($maxAttempts)) {
-            return $this->json(
-                $response,
-                ['error' => 'Verification code is invalid, expired, or locked. Please request a new code.'],
-                422
-            );
+            return $invalid;
         }
 
         if (!$otp->verifyCode($otpCode)) {
-            $otp->attempts = (int) $otp->attempts + 1;
-            $otp->save();
-            $message = $otp->isLocked($maxAttempts)
-                ? 'Verification code locked after too many incorrect attempts. Please request a new code.'
-                : 'Incorrect verification code.';
+            $this->countFailedOtpAttempt($otp, $maxAttempts);
 
-            return $this->json($response, ['error' => $message], 422);
+            return $invalid;
         }
 
         return $this->json($response, ['success' => true]);
+    }
+
+    /**
+     * Adds one failed attempt only while the code is below the limit. The update is a single
+     * conditional statement, so parallel guesses cannot skip the count.
+     */
+    private function countFailedOtpAttempt(BookingOtp $otp, int $maxAttempts): void
+    {
+        BookingOtp::where('id', $otp->id)
+            ->where('attempts', '<', $maxAttempts)
+            ->increment('attempts');
     }
 
     public function requestOtp(Request $request, Response $response): Response
@@ -402,8 +435,8 @@ class BookingController
         }
 
         if (!$otp->verifyCode($otpCode)) {
-            $otp->attempts = (int) $otp->attempts + 1;
-            $otp->save();
+            $this->countFailedOtpAttempt($otp, $maxAttempts);
+            $otp->refresh();
             $message = $otp->isLocked($maxAttempts)
                 ? 'Verification code locked after too many incorrect attempts. Please request a new code.'
                 : 'Incorrect verification code.';
@@ -508,6 +541,13 @@ class BookingController
         $booking->setRelation('property', $property);
 
         $paymentInstructions = $this->getPaymentInstructions($property);
+        // Email clients need an absolute image URL; build it from the host this request came in on.
+        $emailPaymentInstructions = $paymentInstructions;
+        if ($paymentInstructions !== null && !empty($paymentInstructions['upi_qr_url'])) {
+            $origin = rtrim((string) $request->getUri()->withPath('')->withQuery('')->withFragment(''), '/');
+            $emailPaymentInstructions['upi_qr_url'] = $origin . $paymentInstructions['upi_qr_url'];
+        }
+
         $emailSent = $this->sendBookingEmail(
             $booking->email,
             "Booking Request Received ({$booking->reference})",
@@ -515,7 +555,7 @@ class BookingController
             [
                 'booking' => $this->emailBookingData($booking),
                 'property' => $this->emailPropertyData($property),
-                'payment_instructions' => $paymentInstructions,
+                'payment_instructions' => $emailPaymentInstructions,
                 'expires_at_display' => $booking->expires_at?->format('d M Y, h:i A') ?? '',
             ],
             $booking
@@ -983,6 +1023,10 @@ class BookingController
             'district' => $property->district,
             'address' => $property->address,
             'map_url' => $property->map_url,
+            'rates' => $property->rates->map(fn (PropertyRate $r) => [
+                'label' => $r->label,
+                'amount' => (float) $r->amount,
+            ])->values()->toArray(),
         ];
     }
 

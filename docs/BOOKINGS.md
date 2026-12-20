@@ -165,6 +165,7 @@ All public write routes and `POST /admin/api/booking-settings/test-email` use da
 | Action | Bucket Limit | Window |
 | --- | --- | --- |
 | Send Email OTP (`POST /admin/api/public/bookings/otp`) | 5 / email, 20 / IP | 1 hour |
+| Verify Email OTP (`POST /admin/api/public/bookings/otp/verify`) | 30 / email, 60 / IP | 1 hour |
 | Create Booking (`POST /admin/api/public/bookings`) | 10 / IP | 1 hour |
 | Booking Lookup (`POST /admin/api/public/bookings/lookup`) | 20 / IP | 1 hour |
 | Upload Payment Proof (`POST /admin/api/public/bookings/{ref}/proof`) | 10 / IP | 1 hour |

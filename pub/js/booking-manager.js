@@ -120,7 +120,14 @@ class BookingManager {
     document.getElementById('propertyMeta').textContent =
       `${p.district} | Capacity ${p.capacity} guests | Rs ${Number(p.pricePerDay).toLocaleString('en-IN')} per day`;
     document.getElementById('propertyAddress').textContent = p.address || '';
-    document.getElementById('propertyDescription').textContent = p.description || '';
+    // Descriptions are HTML from the admin Trix editor. Sanitise before rendering;
+    // fall back to plain text if DOMPurify failed to load.
+    const descriptionEl = document.getElementById('propertyDescription');
+    if (window.DOMPurify) {
+      descriptionEl.innerHTML = window.DOMPurify.sanitize(p.description || '');
+    } else {
+      descriptionEl.textContent = p.description || '';
+    }
 
     const mapLink = document.getElementById('propertyMapLink');
     if (p.mapUrl) {

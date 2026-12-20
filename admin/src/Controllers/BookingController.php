@@ -625,6 +625,10 @@ class BookingController
                 'district' => $booking->property->district,
                 'address' => $booking->property->address,
                 'map_url' => $booking->property->map_url,
+                'rates' => $booking->property->rates->map(fn (\App\Models\PropertyRate $r) => [
+                    'label' => $r->label,
+                    'amount' => (float) $r->amount,
+                ])->values()->toArray(),
             ] : null,
             'events' => $booking->events->map(fn (BookingEvent $e) => $e->toPublicArray())->toArray(),
         ]);

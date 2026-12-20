@@ -140,6 +140,7 @@ class BookingStatusManager {
         ${this.escapeHtml(b.checkIn)} to ${this.escapeHtml(b.checkOut)} (${b.nights} days) |
         Total Rs ${Number(b.totalAmount).toLocaleString('en-IN')}
       </div>
+      ${b.status === 'pending_payment' ? this.renderRateTotals(b.nights, p, b.pricePerDay) : ''}
       ${b.paymentReference ? `<div><strong>Payment Reference:</strong> ${this.escapeHtml(b.paymentReference)}</div>` : ''}
       ${cancelHtml}
       ${paymentHtml}
@@ -189,6 +190,17 @@ class BookingStatusManager {
     }
 
     await this.lookupBooking();
+  }
+
+  // Pending payment: one line per rate (rate x nights). Charged amount is still the booking total.
+  renderRateTotals(nights, p, fallbackRate) {
+    const rates = Array.isArray(p?.rates) && p.rates.length > 0
+      ? p.rates
+      : [{ label: 'Standard rate', amount: fallbackRate }];
+    const items = rates.map(r =>
+      `<li><span>${this.escapeHtml(r.label)}</span>: <strong>Rs ${(nights * Number(r.amount)).toLocaleString('en-IN')}</strong></li>`
+    ).join('');
+    return `<div style="margin:6px 0 10px;"><strong>Total by rate:</strong><ul class="property-rates">${items}</ul></div>`;
   }
 
   escapeHtml(value) {

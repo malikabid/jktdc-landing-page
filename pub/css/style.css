@@ -1954,8 +1954,12 @@ body {
 
 /* Tablets (incl. iPad portrait): keep hero cards visible over the banner, as on landscape.
    Overrides the generic 1024px rule that hides .hero-slider .quick-booking-card. */
+.quick-booking-card[hidden] {
+  display: none !important;
+}
+
 @media (min-width: 768px) and (max-width: 1024px) {
-  .hero-slider .quick-booking-pair .quick-booking-card {
+  .hero-slider .quick-booking-pair .quick-booking-card:not([hidden]) {
     display: flex !important;
     width: 150px;
     padding: 8px;

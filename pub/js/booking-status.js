@@ -96,7 +96,7 @@ class BookingStatusManager {
     let paymentHtml = '';
     if (b.status === 'pending_payment') {
       paymentHtml = `
-        <div class="booking-payment-box">
+        <div class="booking-payment-box booking-payment-box--pending_payment">
           <strong>Payment Pending</strong>
           <p style="margin:6px 0 0;">Please transfer the booking total using the bank or UPI details provided in your booking confirmation and email, then submit your payment reference below.</p>
         </div>
@@ -234,7 +234,10 @@ class BookingStatusManager {
     const items = rates.map(r =>
       `<li><span>${this.escapeHtml(r.label)}</span>: <strong>Rs ${(nights * Number(r.amount)).toLocaleString('en-IN')}</strong></li>`
     ).join('');
-    return `<div style="margin:6px 0 10px;"><strong>Total by rate:</strong><ul class="property-rates">${items}</ul></div>`;
+    return `<div class="property-description property-rates-box">
+      <p class="property-rates-title">Total by rate:</p>
+      <ul class="property-rates">${items}</ul>
+    </div>`;
   }
 
   escapeHtml(value) {

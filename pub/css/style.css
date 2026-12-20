@@ -3398,6 +3398,12 @@ aside .quick-booking-card {
   }
 }
 
+.booking-payment-box--pending_payment {
+  background: #fef3c7;
+  color: #92400e;
+  border-left-color: #92400e;
+}
+
 .booking-unavailable {
   background: var(--text-light);
   border: 1px solid var(--border-color);

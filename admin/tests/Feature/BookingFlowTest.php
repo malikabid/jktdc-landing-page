@@ -302,6 +302,25 @@ final class BookingFlowTest extends BookingAppTestCase
         $this->assertContains('emails/bookings/cancelled.html.twig', $templatesSent);
     }
 
+    public function testOtpVerifyChecksCodeWithoutConsumingIt(): void
+    {
+        $this->enableBookingModuleWithBankDetails();
+        $email = 'verify@example.com';
+
+        $this->assertSame(200, $this->request('POST', '/api/public/bookings/otp', null, ['email' => $email])->getStatusCode());
+        $code = $this->capturedEmails[0]['context']['otp_code'];
+
+        $wrong = $this->request('POST', '/api/public/bookings/otp/verify', null, ['email' => $email, 'otp_code' => '000000']);
+        $this->assertSame(422, $wrong->getStatusCode());
+
+        $right = $this->request('POST', '/api/public/bookings/otp/verify', null, ['email' => $email, 'otp_code' => $code]);
+        $this->assertSame(200, $right->getStatusCode());
+
+        // Verifying does not consume the code: a second check still passes.
+        $again = $this->request('POST', '/api/public/bookings/otp/verify', null, ['email' => $email, 'otp_code' => $code]);
+        $this->assertSame(200, $again->getStatusCode());
+    }
+
     public function testOtpRateLimitReturns429(): void
     {
         $this->enableBookingModuleWithBankDetails();

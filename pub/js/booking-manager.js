@@ -267,10 +267,59 @@ class BookingManager {
     checkOutEl.addEventListener('change', updateTotal);
 
     document.getElementById('sendOtpBtn').addEventListener('click', () => this.sendOtp());
+    this.setBookEnabled(false);
+    const otpInputEl = document.getElementById('otpCode');
+    const emailInputEl = document.getElementById('guestEmail');
+    if (otpInputEl) {
+      otpInputEl.addEventListener('input', () => this.onOtpInput());
+    }
+    emailInputEl.addEventListener('input', () => this.setBookEnabled(false));
     document.getElementById('bookingForm').addEventListener('submit', (e) => {
       e.preventDefault();
       this.submitBooking();
     });
+  }
+
+  // "Book now" stays disabled until the code is verified with the server.
+  setBookEnabled(enabled) {
+    this.otpVerified = enabled;
+    const btn = document.getElementById('bookNowBtn');
+    if (btn) {
+      btn.disabled = !enabled;
+    }
+  }
+
+  async onOtpInput() {
+    const otpInput = document.getElementById('otpCode');
+    const code = otpInput.value.trim();
+    const email = document.getElementById('guestEmail').value.trim();
+    this.setBookEnabled(false);
+    if (!/^\d{6}$/.test(code) || !email) {
+      return;
+    }
+
+    const requestId = (this.otpRequestId || 0) + 1;
+    this.otpRequestId = requestId;
+    try {
+      const res = await fetch('/admin/api/public/bookings/otp/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, otp_code: code })
+      });
+      const data = await res.json();
+      // Ignore a reply for a code the guest has since changed.
+      if (requestId !== this.otpRequestId) {
+        return;
+      }
+      if (res.ok && data.success) {
+        this.setBookEnabled(true);
+        this.showFormMessage('Code verified. You can now click Book now.');
+      } else {
+        this.showFormMessage(data.error || 'Incorrect verification code.', true);
+      }
+    } catch (err) {
+      this.showFormMessage('Network error while checking the verification code.', true);
+    }
   }
 
   showFormMessage(message, isError = false) {
@@ -366,7 +415,7 @@ class BookingManager {
     } catch (err) {
       this.showFormMessage('Network error while submitting booking.', true);
     } finally {
-      btn.disabled = false;
+      btn.disabled = !this.otpVerified;
       btn.textContent = 'Book now';
     }
   }

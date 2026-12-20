@@ -188,6 +188,44 @@ class BookingController
             && ModuleSetting::getBool(ModuleSetting::KEY_DEV_MODE_SEND_EMAIL, false);
     }
 
+    /**
+     * Checks a code without consuming it, so the guest can unlock "Book now" early.
+     * store() still verifies and consumes the code when the booking is created.
+     */
+    public function verifyOtp(Request $request, Response $response): Response
+    {
+        $data = (array) ($request->getParsedBody() ?? []);
+        $email = strtolower(trim((string) ($data['email'] ?? '')));
+        $otpCode = trim((string) ($data['otp_code'] ?? ''));
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !preg_match('/^\d{6}$/', $otpCode)) {
+            return $this->json($response, ['error' => 'Enter a valid email and the 6-digit code.'], 422);
+        }
+
+        $maxAttempts = max(1, ModuleSetting::getInt(ModuleSetting::KEY_OTP_MAX_ATTEMPTS, 5));
+        $otp = BookingOtp::forEmail($email)->unconsumed()->orderBy('id', 'desc')->first();
+
+        if (!$otp || $otp->isExpired() || $otp->isLocked($maxAttempts)) {
+            return $this->json(
+                $response,
+                ['error' => 'Verification code is invalid, expired, or locked. Please request a new code.'],
+                422
+            );
+        }
+
+        if (!$otp->verifyCode($otpCode)) {
+            $otp->attempts = (int) $otp->attempts + 1;
+            $otp->save();
+            $message = $otp->isLocked($maxAttempts)
+                ? 'Verification code locked after too many incorrect attempts. Please request a new code.'
+                : 'Incorrect verification code.';
+
+            return $this->json($response, ['error' => $message], 422);
+        }
+
+        return $this->json($response, ['success' => true]);
+    }
+
     public function requestOtp(Request $request, Response $response): Response
     {
         if (!$this->isModuleEnabled()) {

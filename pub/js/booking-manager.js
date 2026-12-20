@@ -57,6 +57,7 @@ class BookingManager {
       }
       const propData = await propRes.json();
       this.property = propData.property;
+      this.paymentAccount = propData.payment_account || null;
 
       const availRes = await fetch(`/admin/api/public/properties/${this.property.id}/availability`);
       if (availRes.ok) {
@@ -122,6 +123,7 @@ class BookingManager {
     document.getElementById('propertyAddress').textContent = p.address || '';
 
     document.getElementById('propertyRates').innerHTML = this.renderRatesList(p);
+    document.getElementById('propertyAccount').innerHTML = this.renderAccountDetails(this.paymentAccount);
     // Descriptions are HTML from the admin Trix editor. Sanitise before rendering;
     // fall back to plain text if DOMPurify failed to load.
     const descriptionEl = document.getElementById('propertyDescription');
@@ -130,6 +132,8 @@ class BookingManager {
     } else {
       descriptionEl.textContent = p.description || '';
     }
+    // Hide the grey block when there is no visible text (Trix can save empty markup such as <div><br></div>).
+    descriptionEl.hidden = descriptionEl.textContent.trim() === '';
 
     const mapLink = document.getElementById('propertyMapLink');
     if (p.mapUrl) {
@@ -196,6 +200,31 @@ class BookingManager {
       `<li><span>${this.escapeHtml(r.label)}</span>: <strong>Rs ${(nights * Number(r.amount)).toLocaleString('en-IN')}</strong></li>`
     ).join('');
     return `<ul class="property-rates">${items}</ul>`;
+  }
+
+  renderAccountDetails(acc) {
+    if (!acc) {
+      return '';
+    }
+    const rows = [
+      ['Account name', acc.account_name],
+      ['Account number', acc.account_number],
+      ['Bank and Branch', acc.bank_branch],
+      ['IFSC Code', acc.ifsc],
+      ['UPI ID', acc.upi_id],
+      ['UPI Number', acc.upi_number],
+    ].filter(([, value]) => value);
+    const items = rows.map(([label, value]) =>
+      `<li><span>${this.escapeHtml(label)}</span>: <strong>${this.escapeHtml(value)}</strong></li>`
+    ).join('');
+    const qr = acc.upi_qr_url
+      ? `<img src="${this.escapeHtml(acc.upi_qr_url)}" alt="UPI QR code" style="max-width:180px;margin-top:8px;">`
+      : '';
+    return `<div class="property-description property-rates-box">
+      <p class="property-rates-title">Account Details:</p>
+      <ul class="property-rates">${items}</ul>
+      ${qr}
+    </div>`;
   }
 
   renderRatesList(p) {
@@ -366,7 +395,7 @@ class BookingManager {
     const paymentHtml = pay ? `
       <div class="booking-payment-box">
         <strong>Offline Payment Instructions</strong>
-        <p style="margin:6px 0;">Pay <strong>Rs ${Number(b.totalAmount).toLocaleString('en-IN')}</strong> before hold expiry, then send your UTR and screenshot below.</p>
+        <p style="margin:6px 0;">Make the payment before hold expiry, then send your UTR and screenshot below.</p>
         <div><strong>Account Name:</strong> ${this.escapeHtml(pay.bank_account_name)}</div>
         <div><strong>Bank:</strong> ${this.escapeHtml(pay.bank_name)}</div>
         <div><strong>Account Number:</strong> ${this.escapeHtml(pay.bank_account_number)}</div>

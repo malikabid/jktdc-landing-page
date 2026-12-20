@@ -27,6 +27,5 @@ pub/notifications/*
 !pub/notifications/.htaccess
 # Admin-uploaded property gallery images; the hardening rules stay tracked
 pub/properties/*
-pub/payment-qr/*
 !pub/properties/.htaccess
 admin/config/storage/logs/*

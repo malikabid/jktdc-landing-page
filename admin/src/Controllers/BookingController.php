@@ -104,7 +104,34 @@ class BookingController
 
         return $this->json($response, [
             'property' => $property->toPublicArray(),
+            'payment_account' => $this->publicPaymentAccount($property),
         ]);
+    }
+
+    /**
+     * Account the guest pays into, shown on the property page. Uses the property's
+     * own account or the global one. Null when offline payment is off or no account is set.
+     */
+    private function publicPaymentAccount(Property $property): ?array
+    {
+        if (!ModuleSetting::getBool(ModuleSetting::KEY_OFFLINE_PAYMENT_ENABLED, true)) {
+            return null;
+        }
+
+        $account = (new PaymentAccountResolver($this->crypto))->resolve($property);
+        if ($account['account_number'] === '') {
+            return null;
+        }
+
+        return [
+            'account_name' => $account['account_name'],
+            'bank_branch' => $account['bank_branch'],
+            'account_number' => $account['account_number'],
+            'ifsc' => $account['ifsc'],
+            'upi_id' => $account['upi_id'],
+            'upi_number' => $account['upi_number'],
+            'upi_qr_url' => $account['upi_qr_url'],
+        ];
     }
 
     public function publicAvailability(Request $request, Response $response, array $args): Response

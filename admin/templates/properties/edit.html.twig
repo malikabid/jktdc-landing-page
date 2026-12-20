@@ -7,6 +7,11 @@
 <style>
 .rate-row { display: grid; grid-template-columns: 1fr 180px auto; gap: 8px; margin-bottom: 8px; }
 @media (max-width: 600px) { .rate-row { grid-template-columns: 1fr; } }
+    .pa-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .pa-label-row .form-label { margin-bottom: 0; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; }
+    .badge-set { background: #dcfce7; color: #166534; }
+    .badge-unset { background: #f1f5f9; color: #475569; }
 </style>
 <style>
     .checkbox-group {
@@ -318,9 +323,12 @@
                     </label>
                 </div>
             </div>
-            <div class="form-row four-cols">
+            <div class="form-row">
                 <div class="form-group">
-                    <label class="form-label" for="pa_account_number">Account Number</label>
+                    <div class="pa-label-row">
+                        <label class="form-label" for="pa_account_number">Account Number (Encrypted)</label>
+                        <span class="badge badge-unset" id="pa_account_number_badge">Not set</span>
+                    </div>
                     <input type="text" class="form-control" id="pa_account_number" inputmode="numeric" autocomplete="off">
                     <p class="help-text" id="pa_account_number_hint"></p>
                 </div>
@@ -328,6 +336,8 @@
                     <label class="form-label" for="pa_account_name">Account Name <span class="required">*</span></label>
                     <input type="text" class="form-control" id="pa_account_name" maxlength="255">
                 </div>
+            </div>
+            <div class="form-row">
                 <div class="form-group">
                     <label class="form-label" for="pa_bank_branch">Bank and Branch <span class="required">*</span></label>
                     <input type="text" class="form-control" id="pa_bank_branch" maxlength="255">
@@ -338,7 +348,7 @@
                 </div>
             </div>
             <p class="help-text">* Required when an account number is entered.</p>
-            <div class="form-row four-cols">
+            <div class="form-row">
                 <div class="form-group">
                     <label class="form-label" for="pa_upi_id">UPI ID</label>
                     <input type="text" class="form-control" id="pa_upi_id" maxlength="100" placeholder="name@bank">
@@ -347,6 +357,8 @@
                     <label class="form-label" for="pa_upi_number">UPI Number</label>
                     <input type="text" class="form-control" id="pa_upi_number" inputmode="numeric" maxlength="10">
                 </div>
+            </div>
+            <div class="form-row">
                 <div class="form-group">
                     <label class="form-label" for="pa_upi_qr">UPI QR (PNG or JPG, max 2 MB)</label>
                     <input type="file" class="form-control" id="pa_upi_qr" accept=".png,.jpg,.jpeg">
@@ -369,6 +381,27 @@
 <script>
     // ---- Account details (property's own account; global when blank or ticked) ----
     const PA_TEXT_FIELDS = ['pa_account_name', 'pa_bank_branch', 'pa_ifsc', 'pa_upi_id', 'pa_upi_number'];
+
+    const PA_MASK = '********';
+    let paHasStoredNumber = false;
+
+    // Focusing the masked field clears it so a new number can be typed.
+    // Leaving it empty restores the mask, so a blank field never clears the stored number.
+    (function setupAccountNumberMask() {
+        const input = document.getElementById('pa_account_number');
+        input.addEventListener('focus', () => {
+            if (input.value === PA_MASK) { input.value = ''; }
+        });
+        input.addEventListener('blur', () => {
+            if (paHasStoredNumber && input.value.trim() === '') { input.value = PA_MASK; }
+        });
+    })();
+
+    function setPaBadge(isSet) {
+        const badge = document.getElementById('pa_account_number_badge');
+        badge.textContent = isSet ? 'Set' : 'Not set';
+        badge.className = `badge ${isSet ? 'badge-set' : 'badge-unset'}`;
+    }
 
     function applyPaymentAccountState() {
         const useGlobal = document.getElementById('pa_use_global').checked;
@@ -401,9 +434,11 @@
             }
             const { payment_account: pa } = await res.json();
             document.getElementById('pa_use_global').checked = !!pa.use_global;
-            document.getElementById('pa_account_number').value = '';
-            document.getElementById('pa_account_number_hint').textContent = pa.has_account_number
-                ? `Saved, ending ${pa.account_number_last4}. Enter a new number to replace it, or leave blank to use the global account.`
+            paHasStoredNumber = !!pa.has_account_number;
+            document.getElementById('pa_account_number').value = paHasStoredNumber ? PA_MASK : '';
+            setPaBadge(paHasStoredNumber);
+            document.getElementById('pa_account_number_hint').textContent = paHasStoredNumber
+                ? `Saved, ending ${pa.account_number_last4}. Click the field to replace it. To use the global account, tick "Use global account".`
                 : 'Leave blank to use the global account.';
             document.getElementById('pa_account_name').value = pa.account_name || '';
             document.getElementById('pa_bank_branch').value = pa.bank_branch || '';

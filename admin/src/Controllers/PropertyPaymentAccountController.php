@@ -93,7 +93,10 @@ final class PropertyPaymentAccountController
             $attrs['upi_number'] = $this->nullIfEmpty($upiNumber);
         }
 
-        if (array_key_exists('account_number', $data)) {
+        // A value of only asterisks is the mask shown for a saved number: keep the stored number.
+        $keepStoredNumber = preg_match('/^\*+$/', trim((string) ($data['account_number'] ?? ''))) === 1;
+
+        if (array_key_exists('account_number', $data) && !$keepStoredNumber) {
             $number = preg_replace('/\s+/', '', (string) $data['account_number']) ?? '';
             if ($number === '') {
                 // Blank account number means "use the global account".
@@ -180,12 +183,24 @@ final class PropertyPaymentAccountController
             return $this->json($response, ['error' => 'Only PNG and JPG images are allowed for the QR code.'], 400);
         }
 
-        $uploadDir = $this->basePath . '/pub/payment-qr/';
-        if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
-            return $this->json($response, ['error' => 'Unable to prepare QR upload directory.'], 500);
+        // Same folder as property images: already writable and hardened by its .htaccess.
+        $uploadDir = $this->basePath . '/pub/properties/';
+        if (!is_dir($uploadDir)) {
+            return $this->json($response, ['error' => 'Upload folder pub/properties is missing.'], 500);
+        }
+        if (!is_writable($uploadDir)) {
+            return $this->json($response, [
+                'error' => 'Upload folder pub/properties is not writable by the web server.',
+            ], 500);
         }
 
-        $filename = sprintf('qr_%d_%s_%s.%s', $property->id, date('YmdHis'), bin2hex(random_bytes(8)), $extension);
+        $filename = sprintf(
+            'payment-qr-%d-%s-%s.%s',
+            $property->id,
+            date('YmdHis'),
+            bin2hex(random_bytes(8)),
+            $extension
+        );
         $targetPath = $uploadDir . $filename;
         $uploadedFile->moveTo($targetPath);
 
@@ -199,14 +214,14 @@ final class PropertyPaymentAccountController
         $account = PropertyPaymentAccount::where('property_id', $property->id)->first();
         if ($account?->upi_qr_path) {
             $oldPath = $this->basePath . $account->upi_qr_path;
-            if (str_starts_with($account->upi_qr_path, '/pub/payment-qr/') && is_file($oldPath)) {
+            if (str_starts_with($account->upi_qr_path, '/pub/properties/payment-qr-') && is_file($oldPath)) {
                 @unlink($oldPath);
             }
         }
 
         $account = PropertyPaymentAccount::updateOrCreate(
             ['property_id' => $property->id],
-            ['upi_qr_path' => '/pub/payment-qr/' . $filename]
+            ['upi_qr_path' => '/pub/properties/' . $filename]
         );
 
         return $this->json($response, ['success' => true, 'payment_account' => $this->format($account)]);

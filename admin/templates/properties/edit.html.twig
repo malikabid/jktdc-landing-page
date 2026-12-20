@@ -5,6 +5,10 @@
 {% block styles %}
 <link rel="stylesheet" href="/admin/css/vendor/trix/trix.css">
 <style>
+.rate-row { display: grid; grid-template-columns: 1fr 180px auto; gap: 8px; margin-bottom: 8px; }
+@media (max-width: 600px) { .rate-row { grid-template-columns: 1fr; } }
+</style>
+<style>
     .checkbox-group {
         display: flex;
         align-items: center;
@@ -116,6 +120,29 @@
         <form id="propertyForm" style="display: none;">
             <input type="hidden" id="propertyId" value="{{ propertyId }}">
 
+            <div class="form-row four-cols">
+                <div class="form-group">
+                    <label class="form-label" for="district">District <span class="required">*</span></label>
+                    <select class="form-control" id="district" name="district" required>
+                        {% for district in districts %}
+                        <option value="{{ district }}">{{ district }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="type">Type <span class="required">*</span></label>
+                    <select class="form-control" id="type" name="type" required>
+                        {% for type in types %}
+                        <option value="{{ type }}">{{ type|replace({'_': ' '})|title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="capacity">Capacity <span class="required">*</span></label>
+                    <input type="number" class="form-control" id="capacity" name="capacity" min="1" required>
+                </div>
+            </div>
+
             <div class="form-row">
                 <div class="form-group">
                     <label class="form-label" for="title">Title <span class="required">*</span></label>
@@ -127,30 +154,20 @@
                 </div>
             </div>
 
-            <div class="form-row four-cols">
-                <div class="form-group">
-                    <label class="form-label" for="type">Type <span class="required">*</span></label>
-                    <select class="form-control" id="type" name="type" required>
-                        {% for type in types %}
-                        <option value="{{ type }}">{{ type|replace({'_': ' '})|title }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label class="form-label" for="district">District <span class="required">*</span></label>
-                    <select class="form-control" id="district" name="district" required>
-                        {% for district in districts %}
-                        <option value="{{ district }}">{{ district }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label class="form-label" for="price_per_day">Price / Day (INR) <span class="required">*</span></label>
+            <div class="form-row">
+                <div class="form-group full-width">
+                    <label class="form-label" for="price_per_day">Standard Rate / Day (INR) <span class="required">*</span></label>
                     <input type="number" class="form-control" id="price_per_day" name="price_per_day" min="1" step="0.01" required>
+                    <p class="help-text">Used for the booking total. Members and Non members start at this rate until you change them.</p>
                 </div>
-                <div class="form-group">
-                    <label class="form-label" for="capacity">Capacity <span class="required">*</span></label>
-                    <input type="number" class="form-control" id="capacity" name="capacity" min="1" required>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group full-width">
+                    <label class="form-label">Rates shown to guests</label>
+                    <div id="ratesList"></div>
+                    <button type="button" class="btn-secondary" id="addRateBtn">+ Add rate</button>
+                    <p class="help-text">Members and Non members are required and start at the standard rate. Add more rates (e.g. "Banquet hall") if needed. All rates appear as bullets on the property and booking pages.</p>
                 </div>
             </div>
 
@@ -181,6 +198,7 @@
                     <p class="help-text">Use the toolbar for bold, lists and links. Image and file uploads are disabled.</p>
                 </div>
             </div>
+
 
             <div class="form-row four-cols">
                 <div class="form-group">
@@ -294,6 +312,87 @@
 {% block scripts %}
 <script src="/admin/css/vendor/trix/trix.umd.min.js"></script>
 <script>
+    // ---- Rates: Members and Non members are required and start at the standard rate ----
+    const FIXED_RATE_LABELS = ['Members', 'Non members'];
+
+    function createRateRow(labelText, amountValue, fixed, synced) {
+        const row = document.createElement('div');
+        row.className = 'rate-row';
+
+        const label = document.createElement('input');
+        label.type = 'text';
+        label.className = 'form-control rate-label';
+        label.maxLength = 100;
+        label.placeholder = 'Label, e.g. Banquet hall';
+        label.value = labelText;
+        label.readOnly = fixed;
+
+        const amount = document.createElement('input');
+        amount.type = 'number';
+        amount.className = 'form-control rate-amount';
+        amount.min = '1';
+        amount.step = '0.01';
+        amount.placeholder = 'Amount (INR)';
+        amount.value = amountValue;
+        amount.required = fixed;
+
+        row.append(label, amount);
+
+        if (fixed) {
+            row.dataset.fixed = 'true';
+            row.dataset.synced = synced ? 'true' : 'false';
+            // Once an admin edits a fixed amount, it stops following the standard rate.
+            amount.addEventListener('input', () => { row.dataset.synced = 'false'; });
+        } else {
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'btn-secondary rate-remove';
+            remove.setAttribute('aria-label', 'Remove rate');
+            remove.textContent = 'Remove';
+            remove.addEventListener('click', () => row.remove());
+            row.append(remove);
+        }
+
+        return row;
+    }
+
+    function loadRates(rates, standardRate) {
+        const list = document.getElementById('ratesList');
+        list.innerHTML = '';
+        const isFixed = (label) => FIXED_RATE_LABELS.some(f => f.toLowerCase() === String(label).toLowerCase());
+
+        FIXED_RATE_LABELS.forEach(fixedLabel => {
+            const match = rates.find(r => String(r.label).toLowerCase() === fixedLabel.toLowerCase());
+            list.appendChild(createRateRow(fixedLabel, match ? match.amount : (standardRate || ''), true, !match));
+        });
+        rates
+            .filter(r => !isFixed(r.label))
+            .forEach(r => list.appendChild(createRateRow(r.label, r.amount, false, false)));
+    }
+
+    function addRateRow(labelText = '', amountValue = '') {
+        document.getElementById('ratesList').appendChild(createRateRow(labelText, amountValue, false, false));
+    }
+
+    function syncFixedRates() {
+        const standard = document.getElementById('price_per_day').value;
+        document.querySelectorAll('#ratesList .rate-row[data-fixed="true"][data-synced="true"] .rate-amount')
+            .forEach(input => { input.value = standard; });
+    }
+
+    function collectRates() {
+        return Array.from(document.querySelectorAll('#ratesList .rate-row'))
+            .map(row => ({
+                label: row.querySelector('.rate-label').value.trim(),
+                amount: row.querySelector('.rate-amount').value
+            }))
+            .filter(r => r.label !== '' || r.amount !== '');
+    }
+
+    document.getElementById('addRateBtn').addEventListener('click', () => addRateRow());
+    document.getElementById('price_per_day').addEventListener('input', syncFixedRates);
+    loadRates([], '');
+
     // Block file and image uploads: Trix would otherwise embed them inline as data URLs.
     document.addEventListener('trix-file-accept', (event) => event.preventDefault());
 
@@ -330,6 +429,7 @@
             document.getElementById('address').value = p.address || '';
             document.getElementById('map_url').value = p.map_url || '';
             document.getElementById('amenities').value = Array.isArray(p.amenities) ? p.amenities.join(', ') : '';
+            loadRates(p.rates || [], p.price_per_day);
             const descriptionHtml = p.description || '';
             document.getElementById('description').value = descriptionHtml;
             const trixEl = document.querySelector('trix-editor');
@@ -559,7 +659,8 @@
             maintenance_days: document.getElementById('maintenance_days').value,
             status: document.getElementById('status').value,
             is_available: document.getElementById('is_available').checked,
-            unavailable_reason: document.getElementById('unavailable_reason').value.trim()
+            unavailable_reason: document.getElementById('unavailable_reason').value.trim(),
+            rates: collectRates()
         };
 
         try {

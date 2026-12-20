@@ -299,6 +299,15 @@ abstract class BookingAppTestCase extends TestCase
             $table->timestamps();
         });
 
+        $schema->create('property_rates', function (Blueprint $table) {
+            $table->increments('id');
+            $table->unsignedInteger('property_id');
+            $table->string('label', 100);
+            $table->decimal('amount', 10, 2);
+            $table->integer('sort_order')->default(0);
+            $table->timestamps();
+        });
+
         $schema->create('property_blackouts', function (Blueprint $table) {
             $table->increments('id');
             $table->unsignedInteger('property_id');

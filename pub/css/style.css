@@ -3186,6 +3186,26 @@ aside .quick-booking-card {
   }
 }
 
+.property-rates-wrap,
+.booking-rates {
+  margin-top: 10px;
+}
+
+.property-rates {
+  margin: 0;
+  padding-left: 1.25em;
+  color: var(--text-dark);
+  font-size: 0.95rem;
+}
+
+.property-rates li {
+  margin: 4px 0;
+}
+
+.property-rates strong {
+  color: var(--accent-color);
+}
+
 .booking-card__price {
   font-size: 1.05rem;
   font-weight: 700;

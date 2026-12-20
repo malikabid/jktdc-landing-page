@@ -35,6 +35,10 @@ final class PropertyManagementTest extends BookingAppTestCase
             'address' => 'Residency Road, Srinagar',
             'price_per_day' => 25000,
             'capacity' => 300,
+            'rates' => [
+                ['label' => 'Members', 'amount' => 25000],
+                ['label' => 'Non members', 'amount' => 30000],
+            ],
             'amenities' => 'Parking, Heating, Generator',
             'min_stay_days' => 1,
             'max_stay_days' => 5,
@@ -123,6 +127,10 @@ final class PropertyManagementTest extends BookingAppTestCase
             'district' => 'Srinagar',
             'address' => 'Boulevard Road, Srinagar',
             'price_per_day' => 4500,
+            'rates' => [
+                ['label' => 'Members', 'amount' => 4500],
+                ['label' => 'Non members', 'amount' => 5000],
+            ],
         ]);
         $this->assertSame(201, $createRes->getStatusCode());
         $propertyId = $this->decodeJson($createRes)['property']['id'];

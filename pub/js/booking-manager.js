@@ -118,8 +118,15 @@ class BookingManager {
 
     document.getElementById('propertyTitle').textContent = `${p.title} - ${p.typeLabel}`;
     document.getElementById('propertyMeta').textContent =
-      `${p.district} | Capacity ${p.capacity} guests | Rs ${Number(p.pricePerDay).toLocaleString('en-IN')} per day`;
+      `${p.district} | Capacity ${p.capacity} guests`;
     document.getElementById('propertyAddress').textContent = p.address || '';
+
+    const ratesHtml = this.renderRatesList(p);
+    document.getElementById('propertyRates').innerHTML = ratesHtml;
+    const bookingRatesEl = document.getElementById('bookingRates');
+    if (bookingRatesEl) {
+      bookingRatesEl.innerHTML = ratesHtml;
+    }
     // Descriptions are HTML from the admin Trix editor. Sanitise before rendering;
     // fall back to plain text if DOMPurify failed to load.
     const descriptionEl = document.getElementById('propertyDescription');
@@ -183,6 +190,17 @@ class BookingManager {
         maintenanceDays: p.maintenanceDays,
       });
     }
+  }
+
+  renderRatesList(p) {
+    // Every rate is shown as a bullet. Falls back to the booking rate when none are set.
+    const rates = Array.isArray(p.rates) && p.rates.length > 0
+      ? p.rates
+      : [{ label: 'Standard rate per day', amount: p.pricePerDay }];
+    const items = rates.map(r =>
+      `<li><span>${this.escapeHtml(r.label)}</span>: <strong>Rs ${Number(r.amount).toLocaleString('en-IN')}</strong></li>`
+    ).join('');
+    return `<ul class="property-rates">${items}</ul>`;
   }
 
   bindForm() {

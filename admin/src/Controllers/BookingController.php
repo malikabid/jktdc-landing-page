@@ -9,11 +9,13 @@ use App\Models\BookingEvent;
 use App\Models\BookingOtp;
 use App\Models\ModuleSetting;
 use App\Models\Property;
+use App\Models\PropertyRate;
 use App\Services\AvailabilityService;
 use App\Services\BookingStatusService;
 use App\Services\Mailer;
 use App\Services\PrivateStorage;
 use App\Services\RateLimiter;
+use App\Services\PaymentAccountResolver;
 use App\Services\SettingsCrypto;
 use Carbon\Carbon;
 use DateTimeImmutable;
@@ -103,7 +105,34 @@ class BookingController
 
         return $this->json($response, [
             'property' => $property->toPublicArray(),
+            'payment_account' => $this->publicPaymentAccount($property),
         ]);
+    }
+
+    /**
+     * Account the guest pays into, shown on the property page. Uses the property's
+     * own account or the global one. Null when offline payment is off or no account is set.
+     */
+    private function publicPaymentAccount(Property $property): ?array
+    {
+        if (!ModuleSetting::getBool(ModuleSetting::KEY_OFFLINE_PAYMENT_ENABLED, true)) {
+            return null;
+        }
+
+        $account = (new PaymentAccountResolver($this->crypto))->resolve($property);
+        if ($account['account_number'] === '') {
+            return null;
+        }
+
+        return [
+            'account_name' => $account['account_name'],
+            'bank_branch' => $account['bank_branch'],
+            'account_number' => $account['account_number'],
+            'ifsc' => $account['ifsc'],
+            'upi_id' => $account['upi_id'],
+            'upi_number' => $account['upi_number'],
+            'upi_qr_url' => $account['upi_qr_url'],
+        ];
     }
 
     public function publicAvailability(Request $request, Response $response, array $args): Response
@@ -158,6 +187,76 @@ class BookingController
     {
         return ModuleSetting::getBool(ModuleSetting::KEY_DEV_MODE, false)
             && ModuleSetting::getBool(ModuleSetting::KEY_DEV_MODE_SEND_EMAIL, false);
+    }
+
+    /**
+     * Checks a code without consuming it, so the guest can unlock "Book now" early.
+     * store() still verifies and consumes the code when the booking is created.
+     */
+    public function verifyOtp(Request $request, Response $response): Response
+    {
+        if (!$this->isModuleEnabled()) {
+            return $this->json($response, ['error' => 'Online booking is currently unavailable.'], 503);
+        }
+
+        $ipLimit = $this->rateLimiter->attempt(
+            RateLimiter::key('otp_verify_ip', $this->getClientIp($request)),
+            RateLimiter::OTP_VERIFY_IP_MAX,
+            RateLimiter::OTP_VERIFY_WINDOW
+        );
+        if (!$ipLimit['allowed']) {
+            return $this->tooManyRequests($response, $ipLimit['retry_after']);
+        }
+
+        $data = (array) ($request->getParsedBody() ?? []);
+        $email = strtolower(trim((string) ($data['email'] ?? '')));
+        $otpCode = trim((string) ($data['otp_code'] ?? ''));
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 255 || !preg_match('/^\d{6}$/', $otpCode)) {
+            return $this->json($response, ['error' => 'Enter a valid email and the 6-digit code.'], 422);
+        }
+
+        $emailLimit = $this->rateLimiter->attempt(
+            RateLimiter::key('otp_verify_email', $email),
+            RateLimiter::OTP_VERIFY_EMAIL_MAX,
+            RateLimiter::OTP_VERIFY_WINDOW
+        );
+        if (!$emailLimit['allowed']) {
+            return $this->tooManyRequests($response, $emailLimit['retry_after']);
+        }
+
+        // One generic message for "no code" and "wrong code", so the reply does not reveal a pending code.
+        $invalid = $this->json(
+            $response,
+            ['error' => 'The verification code is incorrect, expired, or locked. Request a new code if needed.'],
+            422
+        );
+
+        $maxAttempts = max(1, ModuleSetting::getInt(ModuleSetting::KEY_OTP_MAX_ATTEMPTS, 5));
+        $otp = BookingOtp::forEmail($email)->unconsumed()->orderBy('id', 'desc')->first();
+
+        if (!$otp || $otp->isExpired() || $otp->isLocked($maxAttempts)) {
+            return $invalid;
+        }
+
+        if (!$otp->verifyCode($otpCode)) {
+            $this->countFailedOtpAttempt($otp, $maxAttempts);
+
+            return $invalid;
+        }
+
+        return $this->json($response, ['success' => true]);
+    }
+
+    /**
+     * Adds one failed attempt only while the code is below the limit. The update is a single
+     * conditional statement, so parallel guesses cannot skip the count.
+     */
+    private function countFailedOtpAttempt(BookingOtp $otp, int $maxAttempts): void
+    {
+        BookingOtp::where('id', $otp->id)
+            ->where('attempts', '<', $maxAttempts)
+            ->increment('attempts');
     }
 
     public function requestOtp(Request $request, Response $response): Response
@@ -336,8 +435,8 @@ class BookingController
         }
 
         if (!$otp->verifyCode($otpCode)) {
-            $otp->attempts = (int) $otp->attempts + 1;
-            $otp->save();
+            $this->countFailedOtpAttempt($otp, $maxAttempts);
+            $otp->refresh();
             $message = $otp->isLocked($maxAttempts)
                 ? 'Verification code locked after too many incorrect attempts. Please request a new code.'
                 : 'Incorrect verification code.';
@@ -441,7 +540,14 @@ class BookingController
         $property = $created['property'];
         $booking->setRelation('property', $property);
 
-        $paymentInstructions = $this->getPaymentInstructions();
+        $paymentInstructions = $this->getPaymentInstructions($property);
+        // Email clients need an absolute image URL; build it from the host this request came in on.
+        $emailPaymentInstructions = $paymentInstructions;
+        if ($paymentInstructions !== null && !empty($paymentInstructions['upi_qr_url'])) {
+            $origin = rtrim((string) $request->getUri()->withPath('')->withQuery('')->withFragment(''), '/');
+            $emailPaymentInstructions['upi_qr_url'] = $origin . $paymentInstructions['upi_qr_url'];
+        }
+
         $emailSent = $this->sendBookingEmail(
             $booking->email,
             "Booking Request Received ({$booking->reference})",
@@ -449,7 +555,7 @@ class BookingController
             [
                 'booking' => $this->emailBookingData($booking),
                 'property' => $this->emailPropertyData($property),
-                'payment_instructions' => $paymentInstructions,
+                'payment_instructions' => $emailPaymentInstructions,
                 'expires_at_display' => $booking->expires_at?->format('d M Y, h:i A') ?? '',
             ],
             $booking
@@ -625,7 +731,14 @@ class BookingController
                 'district' => $booking->property->district,
                 'address' => $booking->property->address,
                 'map_url' => $booking->property->map_url,
+                'rates' => $booking->property->rates->map(fn (\App\Models\PropertyRate $r) => [
+                    'label' => $r->label,
+                    'amount' => (float) $r->amount,
+                ])->values()->toArray(),
             ] : null,
+            'payment_account' => $booking->status === Booking::STATUS_PENDING_PAYMENT && $booking->property
+                ? $this->publicPaymentAccount($booking->property)
+                : null,
             'events' => $booking->events->map(fn (BookingEvent $e) => $e->toPublicArray())->toArray(),
         ]);
     }
@@ -838,21 +951,22 @@ class BookingController
         return ModuleSetting::getBool(ModuleSetting::KEY_MODULE_ENABLED, false);
     }
 
-    private function getPaymentInstructions(): ?array
+    private function getPaymentInstructions(Property $property): ?array
     {
         if (!ModuleSetting::getBool(ModuleSetting::KEY_OFFLINE_PAYMENT_ENABLED, true)) {
             return null;
         }
 
-        $encAcct = ModuleSetting::getValue(ModuleSetting::KEY_BANK_ACCOUNT_NUMBER, '');
-        $plainAcct = $encAcct !== '' ? $this->crypto->decrypt($encAcct) : '';
+        $account = (new PaymentAccountResolver($this->crypto))->resolve($property);
 
         return [
-            'bank_account_name' => ModuleSetting::getValue(ModuleSetting::KEY_BANK_ACCOUNT_NAME, ''),
-            'bank_name' => ModuleSetting::getValue(ModuleSetting::KEY_BANK_NAME, ''),
-            'bank_account_number' => $plainAcct,
-            'bank_ifsc' => ModuleSetting::getValue(ModuleSetting::KEY_BANK_IFSC, ''),
-            'upi_id' => ModuleSetting::getValue(ModuleSetting::KEY_UPI_ID, ''),
+            'bank_account_name' => $account['account_name'],
+            'bank_name' => $account['bank_branch'],
+            'bank_account_number' => $account['account_number'],
+            'bank_ifsc' => $account['ifsc'],
+            'upi_id' => $account['upi_id'],
+            'upi_number' => $account['upi_number'],
+            'upi_qr_url' => $account['upi_qr_url'],
         ];
     }
 
@@ -909,6 +1023,10 @@ class BookingController
             'district' => $property->district,
             'address' => $property->address,
             'map_url' => $property->map_url,
+            'rates' => $property->rates->map(fn (PropertyRate $r) => [
+                'label' => $r->label,
+                'amount' => (float) $r->amount,
+            ])->values()->toArray(),
         ];
     }
 

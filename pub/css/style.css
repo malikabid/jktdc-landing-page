@@ -3186,6 +3186,32 @@ aside .quick-booking-card {
   }
 }
 
+.property-rates-wrap,
+.booking-rates {
+  margin-top: 10px;
+}
+
+.property-rates-title {
+  margin: 0 0 6px;
+  font-weight: 700;
+  color: var(--accent-color);
+}
+
+.property-rates {
+  margin: 0;
+  padding-left: 1.25em;
+  color: var(--text-dark);
+  font-size: 0.95rem;
+}
+
+.property-rates li {
+  margin: 4px 0;
+}
+
+.property-rates strong {
+  color: var(--accent-color);
+}
+
 .booking-card__price {
   font-size: 1.05rem;
   font-weight: 700;
@@ -3356,6 +3382,26 @@ aside .quick-booking-card {
   border-radius: 6px;
   padding: 14px;
   margin: 14px 0;
+}
+
+.booking-pay-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin: 6px 0 10px;
+}
+
+@media screen and (min-width: 768px) {
+  .booking-pay-grid {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+
+.booking-payment-box--pending_payment {
+  background: #fef3c7;
+  color: #92400e;
+  border-left-color: #92400e;
 }
 
 .booking-unavailable {

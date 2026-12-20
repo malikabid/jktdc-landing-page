@@ -7,6 +7,7 @@ namespace App\Controllers;
 use App\Models\Property;
 use App\Models\PropertyBlackout;
 use App\Models\PropertyImage;
+use App\Models\PropertyRate;
 use App\Services\PrivateStorage;
 use DateTimeImmutable;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -92,7 +93,7 @@ class PropertyController
 
     public function show(Request $request, Response $response, array $args): Response
     {
-        $property = Property::with(['images', 'blackouts', 'creator', 'updater'])->find($args['id']);
+        $property = Property::with(['images', 'blackouts', 'rates', 'creator', 'updater'])->find($args['id']);
         if (!$property) {
             return $this->json($response, ['error' => 'Property not found'], 404);
         }
@@ -113,11 +114,16 @@ class PropertyController
         }
 
         $payload = $validated['data'];
+        $rates = $payload['rates'] ?? null;
+        unset($payload['rates']);
         $payload['created_by'] = $userId;
         $payload['updated_by'] = $userId;
 
         $property = Property::create($payload);
-        $property->load(['images', 'blackouts']);
+        if ($rates !== null) {
+            $this->syncRates($property, $rates);
+        }
+        $property->load(['images', 'blackouts', 'rates']);
 
         return $this->json($response, [
             'success' => true,
@@ -141,10 +147,17 @@ class PropertyController
             return $this->json($response, ['error' => $validated['error']], $validated['status']);
         }
 
-        $property->fill($validated['data']);
+        $payload = $validated['data'];
+        $rates = $payload['rates'] ?? null;
+        unset($payload['rates']);
+
+        $property->fill($payload);
         $property->updated_by = $userId;
         $property->save();
-        $property->load(['images', 'blackouts']);
+        if ($rates !== null) {
+            $this->syncRates($property, $rates);
+        }
+        $property->load(['images', 'blackouts', 'rates']);
 
         return $this->json($response, [
             'success' => true,
@@ -202,6 +215,7 @@ class PropertyController
 
         $property->images()->delete();
         $property->blackouts()->delete();
+        PropertyRate::where('property_id', $property->id)->delete();
         $property->delete();
 
         return $this->json($response, [
@@ -460,6 +474,14 @@ class PropertyController
             $out['address'] = $address;
         }
 
+        if (array_key_exists('rates', $data) || $isCreate) {
+            $rates = $this->validateRatesPayload($data['rates'] ?? null);
+            if (isset($rates['error'])) {
+                return ['error' => $rates['error'], 'status' => 400];
+            }
+            $out['rates'] = $rates['rates'];
+        }
+
         if ($isCreate || array_key_exists('price_per_day', $data)) {
             $price = $data['price_per_day'] ?? null;
             if (!is_numeric($price) || (float) $price <= 0) {
@@ -650,6 +672,75 @@ class PropertyController
         ];
     }
 
+    /** Labels (lower-case) that must always be present. */
+    private const FIXED_RATE_LABELS = ['members', 'non members'];
+
+    /**
+     * @return array{rates?: list<array{label: string, amount: float}>, error?: string}
+     */
+    private function validateRatesPayload($raw): array
+    {
+        if ($raw === null || $raw === '') {
+            $raw = [];
+        }
+        if (!is_array($raw)) {
+            return ['error' => 'Rates must be a list of label and amount pairs.'];
+        }
+        if (count($raw) > 20) {
+            return ['error' => 'A property can have at most 20 rates.'];
+        }
+
+        $rates = [];
+        $fixedSeen = [];
+        foreach (array_values($raw) as $row) {
+            $label = is_array($row) ? trim((string) ($row['label'] ?? '')) : '';
+            $amount = is_array($row) ? ($row['amount'] ?? null) : null;
+            if ($label === '' && ($amount === null || $amount === '')) {
+                continue;
+            }
+            if ($label === '' || mb_strlen($label) > 100) {
+                return ['error' => 'Each rate needs a label of 100 characters or less.'];
+            }
+            if (!is_numeric($amount) || (float) $amount <= 0) {
+                return ['error' => "The rate '{$label}' needs an amount greater than zero."];
+            }
+            $key = mb_strtolower($label);
+            if (in_array($key, self::FIXED_RATE_LABELS, true)) {
+                if (isset($fixedSeen[$key])) {
+                    return ['error' => "'{$label}' can be listed only once."];
+                }
+                $fixedSeen[$key] = true;
+            }
+            $rates[] = ['label' => $label, 'amount' => round((float) $amount, 2)];
+        }
+
+        foreach (self::FIXED_RATE_LABELS as $fixed) {
+            if (!isset($fixedSeen[$fixed])) {
+                return ['error' => 'Members and Non members rates are required.'];
+            }
+        }
+
+        return ['rates' => $rates];
+    }
+
+    /**
+     * @param list<array{label: string, amount: float}> $rates
+     */
+    private function syncRates(Property $property, array $rates): void
+    {
+        $property->getConnection()->transaction(function () use ($property, $rates) {
+            PropertyRate::where('property_id', $property->id)->delete();
+            foreach ($rates as $index => $rate) {
+                PropertyRate::create([
+                    'property_id' => $property->id,
+                    'label' => $rate['label'],
+                    'amount' => $rate['amount'],
+                    'sort_order' => $index,
+                ]);
+            }
+        });
+    }
+
     private function formatDetail(Property $property): array
     {
         return [
@@ -677,6 +768,10 @@ class PropertyController
                 'file_path' => $img->file_path,
                 'url' => $img->getUrl(),
                 'sort_order' => (int) $img->sort_order,
+            ])->values()->toArray(),
+            'rates' => $property->rates->map(fn (PropertyRate $r) => [
+                'label' => $r->label,
+                'amount' => (float) $r->amount,
             ])->values()->toArray(),
             'blackouts' => $property->blackouts->map(fn (PropertyBlackout $b) => $this->formatBlackout($b))
                 ->values()

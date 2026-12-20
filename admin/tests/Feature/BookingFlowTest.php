@@ -77,6 +77,7 @@ final class BookingFlowTest extends BookingAppTestCase
             'guest_min_lead_days',
             'dev_mode',
             'dev_mode_banner_text',
+            'show_unavailable_dates',
         ], array_keys($cfg));
         $this->assertFalse($cfg['module_enabled']);
         $this->assertStringNotContainsString('9988776655', (string) $cfgRes->getBody());
@@ -235,13 +236,15 @@ final class BookingFlowTest extends BookingAppTestCase
         $okLookupJson = $this->decodeJson($okLookup);
         $this->assertArrayNotHasKey('id_proof_path', $okLookupJson['booking']);
         $this->assertArrayNotHasKey('payment_instructions', $okLookupJson);
+        // Account details are shown on the status page while payment is pending (decided for guests).
+        // The legacy bank keys stay out of the top level and the booking block.
         foreach (['bank_account_name', 'bank_name', 'bank_account_number', 'bank_ifsc', 'upi_id'] as $bankKey) {
             $this->assertArrayNotHasKey($bankKey, $okLookupJson);
             $this->assertArrayNotHasKey($bankKey, $okLookupJson['booking']);
-            $this->assertStringNotContainsString($bankKey, $okLookupBody);
         }
-        $this->assertStringNotContainsString('001122334455', $okLookupBody);
-        $this->assertStringNotContainsString('dotk@jkb', $okLookupBody);
+        $this->assertSame('001122334455', $okLookupJson['payment_account']['account_number']);
+        $this->assertSame('dotk@jkb', $okLookupJson['payment_account']['upi_id']);
+        $this->assertStringNotContainsString('smtp', strtolower($okLookupBody));
 
         // Upload payment proof -> transitions to processing
         $proofRes = $this->request(
@@ -297,6 +300,25 @@ final class BookingFlowTest extends BookingAppTestCase
         $this->assertContains('emails/bookings/payment-proof-received.html.twig', $templatesSent);
         $this->assertContains('emails/bookings/confirmed.html.twig', $templatesSent);
         $this->assertContains('emails/bookings/cancelled.html.twig', $templatesSent);
+    }
+
+    public function testOtpVerifyChecksCodeWithoutConsumingIt(): void
+    {
+        $this->enableBookingModuleWithBankDetails();
+        $email = 'verify@example.com';
+
+        $this->assertSame(200, $this->request('POST', '/api/public/bookings/otp', null, ['email' => $email])->getStatusCode());
+        $code = $this->capturedEmails[0]['context']['otp_code'];
+
+        $wrong = $this->request('POST', '/api/public/bookings/otp/verify', null, ['email' => $email, 'otp_code' => '000000']);
+        $this->assertSame(422, $wrong->getStatusCode());
+
+        $right = $this->request('POST', '/api/public/bookings/otp/verify', null, ['email' => $email, 'otp_code' => $code]);
+        $this->assertSame(200, $right->getStatusCode());
+
+        // Verifying does not consume the code: a second check still passes.
+        $again = $this->request('POST', '/api/public/bookings/otp/verify', null, ['email' => $email, 'otp_code' => $code]);
+        $this->assertSame(200, $again->getStatusCode());
     }
 
     public function testOtpRateLimitReturns429(): void

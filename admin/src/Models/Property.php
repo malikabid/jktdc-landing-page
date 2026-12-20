@@ -87,6 +87,11 @@ class Property extends Model
         return $this->hasMany(PropertyBlackout::class)->orderBy('start_date');
     }
 
+    public function rates(): HasMany
+    {
+        return $this->hasMany(PropertyRate::class)->orderBy('sort_order')->orderBy('id');
+    }
+
     public function bookings(): HasMany
     {
         return $this->hasMany(Booking::class);
@@ -163,6 +168,10 @@ class Property extends Model
             'mapUrl' => $this->map_url,
             'description' => $this->description,
             'pricePerDay' => (float) $this->price_per_day,
+            'rates' => $this->rates->map(fn (PropertyRate $r) => [
+                'label' => $r->label,
+                'amount' => (float) $r->amount,
+            ])->values()->toArray(),
             'capacity' => (int) $this->capacity,
             'amenities' => is_array($this->amenities) ? $this->amenities : [],
             'isAvailable' => (bool) $this->is_available,

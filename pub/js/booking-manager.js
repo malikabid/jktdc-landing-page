@@ -156,7 +156,7 @@ class BookingManager {
     if (!p.isAvailable) {
       blockedEl.innerHTML = `<div class="booking-alert booking-alert--error">This property is currently unavailable${p.unavailableReason ? ': ' + this.escapeHtml(p.unavailableReason) : '.'}</div>`;
       document.getElementById('bookingForm').querySelectorAll('input, button').forEach(el => { el.disabled = true; });
-    } else if ((this.config?.dev_mode === true || this.config?.show_unavailable_dates === true) && ranges.length > 0) {
+    } else if (this.config?.show_unavailable_dates === true && ranges.length > 0) {
       // Shown in Dev Mode, or when the admin 'Show unavailable dates to guests' setting is on. Otherwise guests see only the calendar.
       blockedEl.innerHTML = `
         <strong>Unavailable Dates:</strong>

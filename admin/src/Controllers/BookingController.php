@@ -226,23 +226,20 @@ class BookingController
         }
 
         // One generic message for "no code" and "wrong code", so the reply does not reveal a pending code.
-        $invalid = $this->json(
-            $response,
-            ['error' => 'The verification code is incorrect, expired, or locked. Request a new code if needed.'],
-            422
-        );
+        // Built only where returned: json() writes into the shared body, so an early build would be appended to.
+        $invalidMessage = 'The verification code is incorrect, expired, or locked. Request a new code if needed.';
 
         $maxAttempts = max(1, ModuleSetting::getInt(ModuleSetting::KEY_OTP_MAX_ATTEMPTS, 5));
         $otp = BookingOtp::forEmail($email)->unconsumed()->orderBy('id', 'desc')->first();
 
         if (!$otp || $otp->isExpired() || $otp->isLocked($maxAttempts)) {
-            return $invalid;
+            return $this->json($response, ['error' => $invalidMessage], 422);
         }
 
         if (!$otp->verifyCode($otpCode)) {
             $this->countFailedOtpAttempt($otp, $maxAttempts);
 
-            return $invalid;
+            return $this->json($response, ['error' => $invalidMessage], 422);
         }
 
         return $this->json($response, ['success' => true]);

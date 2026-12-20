@@ -1904,6 +1904,80 @@ body {
     margin: 4px 0;
   }
 }
+
+/* Booking cards pair: two hero cards side by side (stacked on phones) */
+.quick-booking-pair {
+  position: absolute;
+  right: 10%;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  z-index: 10;
+}
+.quick-booking-pair .quick-booking-card {
+  position: relative;
+  right: auto;
+  top: auto;
+  transform: none;
+  left: auto;
+}
+/* Mobile copy (above Notifications) stays hidden on desktop */
+.quick-booking-pair--mobile {
+  display: none;
+}
+/* Phones: hero copy hidden, mobile copy above Notifications shown */
+@media (max-width: 767px) {
+  .hero-social-wrapper .quick-booking-pair {
+    display: none !important;
+  }
+  .quick-booking-pair--mobile {
+    display: flex;
+    position: relative;
+    left: auto;
+    right: auto;
+    top: auto;
+    transform: none;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin: 0 0 16px;
+    width: 100%;
+  }
+  .quick-booking-pair--mobile .quick-booking-card {
+    width: 45vw;
+    max-width: 180px;
+  }
+}
+
+/* Tablets (incl. iPad portrait): keep hero cards visible over the banner, as on landscape.
+   Overrides the generic 1024px rule that hides .hero-slider .quick-booking-card. */
+.quick-booking-card[hidden] {
+  display: none !important;
+}
+
+@media (min-width: 768px) and (max-width: 1024px) {
+  .hero-slider .quick-booking-pair .quick-booking-card:not([hidden]) {
+    display: flex !important;
+    width: 150px;
+    padding: 8px;
+    gap: 4px;
+    border-radius: 10px;
+  }
+  .hero-slider .quick-booking-pair {
+    top: 40%;
+    right: 5%;
+    gap: 10px;
+  }
+  .hero-slider .quick-booking-pair .quick-booking-subtitle {
+    font-size: 0.78rem;
+  }
+  .hero-slider .quick-booking-pair .quick-booking-divider {
+    margin: 4px 0;
+  }
+}
 .quick-booking-title {
   font-size: 1.35rem;
   background: #4e8c3a;
@@ -2094,6 +2168,14 @@ aside .quick-booking-card {
   display: flex;
   flex-direction: column;
   height: 700px;
+}
+
+/* Events column hidden when no event is active; Notifications then spans the full row */
+.events-column[hidden] {
+  display: none !important;
+}
+.content-columns--single {
+  grid-template-columns: 1fr;
 }
 
 .notification-column.split-rows {

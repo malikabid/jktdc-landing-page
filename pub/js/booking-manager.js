@@ -155,7 +155,7 @@ class BookingManager {
       blockedEl.innerHTML = '';
     }
 
-    const leadDays = this.config?.guest_min_lead_days ?? 1;
+    const leadDays = this.config?.guest_min_lead_days ?? 3;
     const today = new Date();
     const pad = (n) => String(n).padStart(2, '0');
     const toYmd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -176,9 +176,6 @@ class BookingManager {
         maintenanceDays: p.maintenanceDays,
       });
     }
-
-    const guestsInput = document.getElementById('guestsCount');
-    guestsInput.max = p.capacity;
   }
 
   bindForm() {
@@ -288,7 +285,6 @@ class BookingManager {
     formData.append('guest_name', document.getElementById('guestName').value.trim());
     formData.append('phone', document.getElementById('guestPhone').value.trim());
     formData.append('email', document.getElementById('guestEmail').value.trim());
-    formData.append('guests_count', document.getElementById('guestsCount').value);
     formData.append('purpose', document.getElementById('bookingPurpose').value.trim());
     formData.append('otp_code', otpCode);
     formData.append('id_proof', idFile);

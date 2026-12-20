@@ -88,7 +88,7 @@ class ModuleSetting extends Model
         self::KEY_ID_PROOF_RETENTION_DAYS => '30',
         self::KEY_CANCELLED_EXPIRED_ID_RETENTION_DAYS => '15',
         self::KEY_PAYMENT_PROOF_RETENTION_DAYS => '90',
-        self::KEY_GUEST_MIN_LEAD_DAYS => '1',
+        self::KEY_GUEST_MIN_LEAD_DAYS => '3',
         self::KEY_SMTP_HOST => '',
         self::KEY_SMTP_PORT => '587',
         self::KEY_SMTP_ENCRYPTION => 'tls',
@@ -139,7 +139,7 @@ class ModuleSetting extends Model
             'offline_payment_enabled' => self::getBool(self::KEY_OFFLINE_PAYMENT_ENABLED, true),
             'hold_hours' => self::getInt(self::KEY_HOLD_HOURS, 24),
             'otp_expiry_minutes' => self::getInt(self::KEY_OTP_EXPIRY_MINUTES, 10),
-            'guest_min_lead_days' => self::getInt(self::KEY_GUEST_MIN_LEAD_DAYS, 1),
+            'guest_min_lead_days' => self::getInt(self::KEY_GUEST_MIN_LEAD_DAYS, 3),
             'dev_mode' => self::getBool(self::KEY_DEV_MODE, false),
             'dev_mode_banner_text' => self::getDevModeBannerText(),
         ];

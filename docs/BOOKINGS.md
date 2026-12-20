@@ -101,7 +101,7 @@ Settings are stored in `module_settings`, seeded by `ModuleSettingsSeeder` (25 k
 | `id_proof_retention_days` | `30` | integer `1..365` | Days after `check_out` before `completed` booking ID file deletion |
 | `cancelled_expired_id_retention_days` | `15` | integer `1..365` | Days after entering `cancelled`/`expired` (from `booking_events`, falling back to `updated_at`) before ID file deletion |
 | `payment_proof_retention_days` | `90` | integer `1..365` | Days after `check_out` (`completed`) or entering `cancelled`/`expired` before payment screenshot deletion |
-| `guest_min_lead_days` | `1` | integer `1..30` | Minimum days ahead a guest may book |
+| `guest_min_lead_days` | `3` | integer `1..30` | Minimum days ahead a guest may book |
 | `smtp_host` | `""` | hostname / IP | SMTP server host |
 | `smtp_port` | `587` | integer `1..65535` | SMTP port |
 | `smtp_encryption` | `tls` | `tls`, `ssl`, or `none` | `none` disables PHPMailer AutoTLS |

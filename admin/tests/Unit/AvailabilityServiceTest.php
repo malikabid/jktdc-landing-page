@@ -92,7 +92,7 @@ final class AvailabilityServiceTest extends TestCase
 
         ModuleSetting::create([
             'key' => ModuleSetting::KEY_GUEST_MIN_LEAD_DAYS,
-            'value' => '1',
+            'value' => '3',
             'is_secret' => false,
         ]);
 
@@ -124,12 +124,12 @@ final class AvailabilityServiceTest extends TestCase
 
     public function testEnforcesLeadDaysAndAdvanceWindow(): void
     {
-        // Today is 2027-03-01, lead=1 -> 2027-03-01 rejected
+        // Today is 2027-03-01, lead=3 -> check-ins before 2027-03-04 rejected
         try {
             $this->service->assertBookable($this->property, '2027-03-01', '2027-03-03', 10, $this->today);
             $this->fail('Expected lead days rejection');
         } catch (InvalidArgumentException $e) {
-            $this->assertStringContainsString('at least 1 day(s)', $e->getMessage());
+            $this->assertStringContainsString('at least 3 day(s)', $e->getMessage());
         }
 
         // Advance window is 60 days -> 2027-05-05 rejected
@@ -229,7 +229,9 @@ final class AvailabilityServiceTest extends TestCase
 
         // 2027-03-03 is maintenance day for completed booking -> blocked
         $this->expectException(DomainException::class);
-        $this->service->assertBookable($this->property, '2027-03-03', '2027-03-05', 10, $this->today);
+        // Booking date is relative to an earlier "today" so the 3-day lead rule does not mask the buffer check
+        $earlier = Carbon::create(2027, 2, 20)->startOfDay();
+        $this->service->assertBookable($this->property, '2027-03-03', '2027-03-05', 10, $earlier);
     }
 
     public function testLapsedPendingHoldDoesNotBlockDatesButActiveHoldDoes(): void

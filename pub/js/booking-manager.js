@@ -155,7 +155,7 @@ class BookingManager {
       blockedEl.innerHTML = '';
     }
 
-    const leadDays = this.config?.guest_min_lead_days ?? 1;
+    const leadDays = this.config?.guest_min_lead_days ?? 3;
     const today = new Date();
     const pad = (n) => String(n).padStart(2, '0');
     const toYmd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

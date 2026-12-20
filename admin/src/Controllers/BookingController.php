@@ -143,7 +143,7 @@ class BookingController
             'max_stay_days' => (int) $property->max_stay_days,
             'advance_booking_days' => (int) $property->advance_booking_days,
             'maintenance_days' => (int) $property->maintenance_days,
-            'guest_min_lead_days' => ModuleSetting::getInt(ModuleSetting::KEY_GUEST_MIN_LEAD_DAYS, 1),
+            'guest_min_lead_days' => ModuleSetting::getInt(ModuleSetting::KEY_GUEST_MIN_LEAD_DAYS, 3),
             'blocked_ranges' => $this->availability->getBlockedRanges($property, $from, $to),
         ]);
     }

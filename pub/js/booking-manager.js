@@ -121,12 +121,7 @@ class BookingManager {
       `${p.district} | Capacity ${p.capacity} guests`;
     document.getElementById('propertyAddress').textContent = p.address || '';
 
-    const ratesHtml = this.renderRatesList(p);
-    document.getElementById('propertyRates').innerHTML = ratesHtml;
-    const bookingRatesEl = document.getElementById('bookingRates');
-    if (bookingRatesEl) {
-      bookingRatesEl.innerHTML = ratesHtml;
-    }
+    document.getElementById('propertyRates').innerHTML = this.renderRatesList(p);
     // Descriptions are HTML from the admin Trix editor. Sanitise before rendering;
     // fall back to plain text if DOMPurify failed to load.
     const descriptionEl = document.getElementById('propertyDescription');
@@ -225,8 +220,15 @@ class BookingManager {
         totalEl.textContent = 'Check-out date must be after check-in date.';
         return;
       }
-      const total = nights * Number(this.property.pricePerDay);
-      totalEl.textContent = `Total: Rs ${total.toLocaleString('en-IN')} (${nights} day${nights === 1 ? '' : 's'})`;
+      // One total per rate. The submitted booking still uses the standard rate until the backend rule is confirmed.
+      const rates = Array.isArray(this.property.rates) && this.property.rates.length > 0
+        ? this.property.rates
+        : [{ label: 'Standard rate', amount: this.property.pricePerDay }];
+      const items = rates.map(r => {
+        const subtotal = nights * Number(r.amount);
+        return `<li><span>${this.escapeHtml(r.label)}</span>: <strong>Rs ${subtotal.toLocaleString('en-IN')}</strong></li>`;
+      }).join('');
+      totalEl.innerHTML = `<strong>Total (${nights} day${nights === 1 ? '' : 's'}):</strong><ul class="property-rates">${items}</ul>`;
     };
 
     checkInEl.addEventListener('change', updateTotal);

@@ -2170,6 +2170,14 @@ aside .quick-booking-card {
   height: 700px;
 }
 
+/* Events column hidden when no event is active; Notifications then spans the full row */
+.events-column[hidden] {
+  display: none !important;
+}
+.content-columns--single {
+  grid-template-columns: 1fr;
+}
+
 .notification-column.split-rows {
   display: flex;
   flex-direction: column;

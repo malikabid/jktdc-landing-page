@@ -187,6 +187,17 @@ class BookingManager {
     }
   }
 
+  // One total per rate (rate x nights). The submitted booking still uses the standard rate until the backend rule is confirmed.
+  renderRateTotals(nights) {
+    const rates = Array.isArray(this.property?.rates) && this.property.rates.length > 0
+      ? this.property.rates
+      : [{ label: 'Standard rate', amount: this.property?.pricePerDay }];
+    const items = rates.map(r =>
+      `<li><span>${this.escapeHtml(r.label)}</span>: <strong>Rs ${(nights * Number(r.amount)).toLocaleString('en-IN')}</strong></li>`
+    ).join('');
+    return `<ul class="property-rates">${items}</ul>`;
+  }
+
   renderRatesList(p) {
     // Every rate is shown as a bullet. Falls back to the booking rate when none are set.
     const rates = Array.isArray(p.rates) && p.rates.length > 0
@@ -220,15 +231,7 @@ class BookingManager {
         totalEl.textContent = 'Check-out date must be after check-in date.';
         return;
       }
-      // One total per rate. The submitted booking still uses the standard rate until the backend rule is confirmed.
-      const rates = Array.isArray(this.property.rates) && this.property.rates.length > 0
-        ? this.property.rates
-        : [{ label: 'Standard rate', amount: this.property.pricePerDay }];
-      const items = rates.map(r => {
-        const subtotal = nights * Number(r.amount);
-        return `<li><span>${this.escapeHtml(r.label)}</span>: <strong>Rs ${subtotal.toLocaleString('en-IN')}</strong></li>`;
-      }).join('');
-      totalEl.innerHTML = `<strong>Total (${nights} day${nights === 1 ? '' : 's'}):</strong><ul class="property-rates">${items}</ul>`;
+      totalEl.innerHTML = `<strong>Total (${nights} day${nights === 1 ? '' : 's'}):</strong>${this.renderRateTotals(nights)}`;
     };
 
     checkInEl.addEventListener('change', updateTotal);
@@ -382,7 +385,7 @@ class BookingManager {
       </div>
       <div><strong>Status:</strong> ${this.escapeHtml(b.statusLabel)}</div>
       <div><strong>Dates:</strong> ${this.escapeHtml(b.checkIn)} to ${this.escapeHtml(b.checkOut)} (${b.nights} days)</div>
-      <div><strong>Total:</strong> Rs ${Number(b.totalAmount).toLocaleString('en-IN')}</div>
+      <div><strong>Total (${b.nights} day${b.nights === 1 ? '' : 's'}):</strong>${this.renderRateTotals(b.nights)}</div>
       ${paymentHtml}
       <a class="booking-btn" style="width:100%;margin-top:10px;" href="${this.escapeHtml(statusUrl)}">
         Check Booking Status

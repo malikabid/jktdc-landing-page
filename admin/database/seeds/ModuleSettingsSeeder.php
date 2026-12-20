@@ -39,6 +39,7 @@ class ModuleSettingsSeeder extends AbstractSeed
             ['key' => 'dev_mode', 'value' => 'false', 'is_secret' => 0],
             ['key' => 'smtp_debug_errors', 'value' => 'false', 'is_secret' => 0],
             ['key' => 'dev_mode_send_email', 'value' => 'false', 'is_secret' => 0],
+            ['key' => 'show_unavailable_dates', 'value' => 'false', 'is_secret' => 0],
             ['key' => 'dev_mode_banner_text', 'value' => 'DEV MODE IS ON. Bookings and payments made on this site are NOT VALID.', 'is_secret' => 0],
         ];
 

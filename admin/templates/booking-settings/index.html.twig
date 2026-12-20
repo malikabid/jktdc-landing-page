@@ -148,6 +148,14 @@
                         <p class="help-text"><strong>While on:</strong> the booking email OTP is the fixed code <code>123456</code>, no OTP email is sent, and the Properties, Property, and Check Booking Status pages show a notice that bookings are not valid. Use it only for testing; turn it off before real guests book.</p>
                     </div>
                     <div class="form-group full-width">
+                        <label class="form-label">Unavailable Dates</label>
+                        <div class="checkbox-inline">
+                            <input type="checkbox" id="show_unavailable_dates" name="show_unavailable_dates">
+                            <label for="show_unavailable_dates">Show unavailable dates to guests on property pages</label>
+                        </div>
+                        <p class="help-text">When on, the property page lists the blocked date ranges (bookings, holds and blackouts). Independent of Dev Mode. Off by default.</p>
+                    </div>
+                    <div class="form-group full-width">
                         <label class="form-label">Dev Mode Emails</label>
                         <div class="checkbox-inline">
                             <input type="checkbox" id="dev_mode_send_email" name="dev_mode_send_email" disabled>
@@ -414,6 +422,7 @@
             document.getElementById('offline_payment_enabled').checked = settings.offline_payment_enabled?.value === 'true';
             document.getElementById('dev_mode').checked = settings.dev_mode?.value === 'true';
             document.getElementById('dev_mode_send_email').checked = settings.dev_mode_send_email?.value === 'true';
+            document.getElementById('show_unavailable_dates').checked = settings.show_unavailable_dates?.value === 'true';
             syncDevModeEmailToggle();
             document.getElementById('dev_mode_banner_text').value = settings.dev_mode_banner_text?.value || '';
             updateDevBannerTextCount();
@@ -478,6 +487,7 @@
             offline_payment_enabled: document.getElementById('offline_payment_enabled').checked,
             dev_mode: document.getElementById('dev_mode').checked,
             dev_mode_send_email: document.getElementById('dev_mode_send_email').checked,
+            show_unavailable_dates: document.getElementById('show_unavailable_dates').checked,
             dev_mode_banner_text: document.getElementById('dev_mode_banner_text').value.trim(),
             smtp_debug_errors: document.getElementById('smtp_debug_errors').checked,
             bank_account_number: document.getElementById('bank_account_number').value,

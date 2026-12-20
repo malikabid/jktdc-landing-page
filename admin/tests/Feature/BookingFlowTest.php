@@ -77,6 +77,7 @@ final class BookingFlowTest extends BookingAppTestCase
             'guest_min_lead_days',
             'dev_mode',
             'dev_mode_banner_text',
+            'show_unavailable_dates',
         ], array_keys($cfg));
         $this->assertFalse($cfg['module_enabled']);
         $this->assertStringNotContainsString('9988776655', (string) $cfgRes->getBody());

@@ -40,6 +40,7 @@ class BookingSettingsController
         ModuleSetting::KEY_DEV_MODE,
         ModuleSetting::KEY_SMTP_DEBUG_ERRORS,
         ModuleSetting::KEY_DEV_MODE_SEND_EMAIL,
+        ModuleSetting::KEY_SHOW_UNAVAILABLE_DATES,
     ];
 
     private const BANK_AND_UPI_KEYS = [

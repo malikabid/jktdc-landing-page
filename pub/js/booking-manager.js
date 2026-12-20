@@ -372,6 +372,8 @@ class BookingManager {
         <div><strong>Account Number:</strong> ${this.escapeHtml(pay.bank_account_number)}</div>
         <div><strong>IFSC:</strong> ${this.escapeHtml(pay.bank_ifsc)}</div>
         <div><strong>UPI ID:</strong> ${this.escapeHtml(pay.upi_id)}</div>
+        ${pay.upi_number ? `<div><strong>UPI Number:</strong> ${this.escapeHtml(pay.upi_number)}</div>` : ''}
+        ${pay.upi_qr_url ? `<div style="margin-top:8px;"><img src="${this.escapeHtml(pay.upi_qr_url)}" alt="UPI QR code" style="max-width:180px;"></div>` : ''}
       </div>
       ${proofHtml}
     ` : '';

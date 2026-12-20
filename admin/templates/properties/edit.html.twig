@@ -306,12 +306,180 @@
 
         <div class="blackouts-list" id="blackoutsList"></div>
     </div>
+
+    <div class="section-card" id="paymentAccountSection" style="display: none;">
+        <h2><i class="fas fa-university"></i> Account Details</h2>
+        <p class="help-text">Where guests pay for this property. Tick "Use global account" or leave the account number blank, and guests see the account from Booking Settings.</p>
+        <form id="paymentAccountForm" style="margin-top: 15px;">
+            <div class="form-row">
+                <div class="form-group full-width">
+                    <label class="checkbox-inline" for="pa_use_global">
+                        <input type="checkbox" id="pa_use_global"> Use global account (Booking Settings)
+                    </label>
+                </div>
+            </div>
+            <div class="form-row four-cols">
+                <div class="form-group">
+                    <label class="form-label" for="pa_account_number">Account Number</label>
+                    <input type="text" class="form-control" id="pa_account_number" inputmode="numeric" autocomplete="off">
+                    <p class="help-text" id="pa_account_number_hint"></p>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="pa_account_name">Account Name <span class="required">*</span></label>
+                    <input type="text" class="form-control" id="pa_account_name" maxlength="255">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="pa_bank_branch">Bank and Branch <span class="required">*</span></label>
+                    <input type="text" class="form-control" id="pa_bank_branch" maxlength="255">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="pa_ifsc">IFSC Code <span class="required">*</span></label>
+                    <input type="text" class="form-control" id="pa_ifsc" maxlength="11" style="text-transform: uppercase;">
+                </div>
+            </div>
+            <p class="help-text">* Required when an account number is entered.</p>
+            <div class="form-row four-cols">
+                <div class="form-group">
+                    <label class="form-label" for="pa_upi_id">UPI ID</label>
+                    <input type="text" class="form-control" id="pa_upi_id" maxlength="100" placeholder="name@bank">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="pa_upi_number">UPI Number</label>
+                    <input type="text" class="form-control" id="pa_upi_number" inputmode="numeric" maxlength="10">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="pa_upi_qr">UPI QR (PNG or JPG, max 2 MB)</label>
+                    <input type="file" class="form-control" id="pa_upi_qr" accept=".png,.jpg,.jpeg">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Current QR</label>
+                    <div id="pa_qr_preview"><span class="help-text">No QR uploaded</span></div>
+                </div>
+            </div>
+            <button type="submit" class="btn-primary" id="savePaymentAccountBtn">
+                <i class="fas fa-save"></i> Save Account Details
+            </button>
+        </form>
+    </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script src="/admin/css/vendor/trix/trix.umd.min.js"></script>
 <script>
+    // ---- Account details (property's own account; global when blank or ticked) ----
+    const PA_TEXT_FIELDS = ['pa_account_name', 'pa_bank_branch', 'pa_ifsc', 'pa_upi_id', 'pa_upi_number'];
+
+    function applyPaymentAccountState() {
+        const useGlobal = document.getElementById('pa_use_global').checked;
+        document.getElementById('pa_account_number').disabled = useGlobal;
+        PA_TEXT_FIELDS.forEach(id => { document.getElementById(id).disabled = useGlobal; });
+    }
+
+    function renderPaymentQr(url) {
+        const preview = document.getElementById('pa_qr_preview');
+        preview.innerHTML = '';
+        if (!url) {
+            preview.innerHTML = '<span class="help-text">No QR uploaded</span>';
+            return;
+        }
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = 'UPI QR code';
+        img.style.maxWidth = '150px';
+        preview.appendChild(img);
+    }
+
+    async function loadPaymentAccount() {
+        try {
+            const res = await fetch(`/admin/api/properties/${propertyId}/payment-account`, {
+                headers: { 'Authorization': `Bearer ${getToken()}` }
+            });
+            if (!res.ok) {
+                showError('Could not load account details', 'Account details could not be loaded for this property.');
+                return;
+            }
+            const { payment_account: pa } = await res.json();
+            document.getElementById('pa_use_global').checked = !!pa.use_global;
+            document.getElementById('pa_account_number').value = '';
+            document.getElementById('pa_account_number_hint').textContent = pa.has_account_number
+                ? `Saved, ending ${pa.account_number_last4}. Enter a new number to replace it, or leave blank to use the global account.`
+                : 'Leave blank to use the global account.';
+            document.getElementById('pa_account_name').value = pa.account_name || '';
+            document.getElementById('pa_bank_branch').value = pa.bank_branch || '';
+            document.getElementById('pa_ifsc').value = pa.ifsc || '';
+            document.getElementById('pa_upi_id').value = pa.upi_id || '';
+            document.getElementById('pa_upi_number').value = pa.upi_number || '';
+            document.getElementById('pa_upi_qr').value = '';
+            renderPaymentQr(pa.upi_qr_url);
+            applyPaymentAccountState();
+            document.getElementById('paymentAccountSection').style.display = 'block';
+        } catch (error) {
+            handleNetworkError(error);
+        }
+    }
+
+    document.getElementById('pa_use_global').addEventListener('change', applyPaymentAccountState);
+
+    document.getElementById('paymentAccountForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const useGlobal = document.getElementById('pa_use_global').checked;
+        const accountNumber = document.getElementById('pa_account_number').value.trim();
+        const val = id => document.getElementById(id).value.trim();
+
+        if (!useGlobal && accountNumber !== '' && (!val('pa_account_name') || !val('pa_bank_branch') || !val('pa_ifsc'))) {
+            showError('Account details incomplete', 'Account Name, Bank and Branch, and IFSC Code are required when an account number is entered.');
+            return;
+        }
+
+        const payload = {
+            use_global: useGlobal,
+            account_number: accountNumber,
+            account_name: val('pa_account_name'),
+            bank_branch: val('pa_bank_branch'),
+            ifsc: val('pa_ifsc'),
+            upi_id: val('pa_upi_id'),
+            upi_number: val('pa_upi_number')
+        };
+
+        const saveBtn = document.getElementById('savePaymentAccountBtn');
+        saveBtn.disabled = true;
+        try {
+            const res = await fetch(`/admin/api/properties/${propertyId}/payment-account`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${getToken()}` },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showError('Could not save account details', data.error || 'Please check the details and try again.');
+                return;
+            }
+
+            const qrFile = document.getElementById('pa_upi_qr').files[0];
+            if (qrFile) {
+                const form = new FormData();
+                form.append('qr', qrFile);
+                const qrRes = await fetch(`/admin/api/properties/${propertyId}/payment-account/qr`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${getToken()}` },
+                    body: form
+                });
+                const qrData = await qrRes.json();
+                if (!qrRes.ok) {
+                    showError('Account saved, QR not uploaded', qrData.error || 'The QR image could not be uploaded.');
+                }
+            }
+            await loadPaymentAccount();
+        } catch (error) {
+            handleNetworkError(error);
+        } finally {
+            saveBtn.disabled = false;
+        }
+    });
+
+    document.addEventListener('DOMContentLoaded', loadPaymentAccount);
+
     // ---- Rates: Members and Non members are required and start at the standard rate ----
     const FIXED_RATE_LABELS = ['Members', 'Non members'];
 

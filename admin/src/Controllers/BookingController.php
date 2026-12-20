@@ -14,6 +14,7 @@ use App\Services\BookingStatusService;
 use App\Services\Mailer;
 use App\Services\PrivateStorage;
 use App\Services\RateLimiter;
+use App\Services\PaymentAccountResolver;
 use App\Services\SettingsCrypto;
 use Carbon\Carbon;
 use DateTimeImmutable;
@@ -441,7 +442,7 @@ class BookingController
         $property = $created['property'];
         $booking->setRelation('property', $property);
 
-        $paymentInstructions = $this->getPaymentInstructions();
+        $paymentInstructions = $this->getPaymentInstructions($property);
         $emailSent = $this->sendBookingEmail(
             $booking->email,
             "Booking Request Received ({$booking->reference})",
@@ -842,21 +843,22 @@ class BookingController
         return ModuleSetting::getBool(ModuleSetting::KEY_MODULE_ENABLED, false);
     }
 
-    private function getPaymentInstructions(): ?array
+    private function getPaymentInstructions(Property $property): ?array
     {
         if (!ModuleSetting::getBool(ModuleSetting::KEY_OFFLINE_PAYMENT_ENABLED, true)) {
             return null;
         }
 
-        $encAcct = ModuleSetting::getValue(ModuleSetting::KEY_BANK_ACCOUNT_NUMBER, '');
-        $plainAcct = $encAcct !== '' ? $this->crypto->decrypt($encAcct) : '';
+        $account = (new PaymentAccountResolver($this->crypto))->resolve($property);
 
         return [
-            'bank_account_name' => ModuleSetting::getValue(ModuleSetting::KEY_BANK_ACCOUNT_NAME, ''),
-            'bank_name' => ModuleSetting::getValue(ModuleSetting::KEY_BANK_NAME, ''),
-            'bank_account_number' => $plainAcct,
-            'bank_ifsc' => ModuleSetting::getValue(ModuleSetting::KEY_BANK_IFSC, ''),
-            'upi_id' => ModuleSetting::getValue(ModuleSetting::KEY_UPI_ID, ''),
+            'bank_account_name' => $account['account_name'],
+            'bank_name' => $account['bank_branch'],
+            'bank_account_number' => $account['account_number'],
+            'bank_ifsc' => $account['ifsc'],
+            'upi_id' => $account['upi_id'],
+            'upi_number' => $account['upi_number'],
+            'upi_qr_url' => $account['upi_qr_url'],
         ];
     }
 

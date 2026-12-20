@@ -308,6 +308,20 @@ abstract class BookingAppTestCase extends TestCase
             $table->timestamps();
         });
 
+        $schema->create('property_payment_accounts', function (Blueprint $table) {
+            $table->increments('id');
+            $table->unsignedInteger('property_id')->unique();
+            $table->boolean('use_global')->default(true);
+            $table->string('account_name', 255)->nullable();
+            $table->text('account_number_enc')->nullable();
+            $table->string('bank_branch', 255)->nullable();
+            $table->string('ifsc', 11)->nullable();
+            $table->string('upi_id', 100)->nullable();
+            $table->string('upi_number', 20)->nullable();
+            $table->string('upi_qr_path', 255)->nullable();
+            $table->timestamps();
+        });
+
         $schema->create('property_blackouts', function (Blueprint $table) {
             $table->increments('id');
             $table->unsignedInteger('property_id');

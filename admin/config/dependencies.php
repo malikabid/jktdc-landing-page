@@ -88,6 +88,15 @@ return function (ContainerInterface $container) {
         );
     });
 
+    $container->set(\App\Controllers\PropertyPaymentAccountController::class, function () use ($container, $settings) {
+        $basePath = ($settings['app']['base_path'] ?? '') ?: dirname(__DIR__, 2);
+        return new \App\Controllers\PropertyPaymentAccountController(
+            $basePath,
+            $container->get(\App\Services\SettingsCrypto::class),
+            $container->get(\App\Services\PrivateStorage::class)
+        );
+    });
+
     $container->set(\App\Controllers\BookingSettingsController::class, function () use ($container) {
         $capsule = $container->get('db');
         return new \App\Controllers\BookingSettingsController(

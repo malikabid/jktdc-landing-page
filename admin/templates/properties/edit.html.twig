@@ -3,6 +3,7 @@
 {% block title %}Edit Property - DOTK Admin{% endblock %}
 
 {% block styles %}
+<link rel="stylesheet" href="/admin/css/vendor/trix/trix.css">
 <style>
     .checkbox-group {
         display: flex;
@@ -175,7 +176,9 @@
             <div class="form-row">
                 <div class="form-group full-width">
                     <label class="form-label" for="description">Description</label>
-                    <textarea class="form-control" id="description" name="description" rows="4"></textarea>
+                    <input type="hidden" id="description" name="description">
+                    <trix-editor input="description" class="trix-content" aria-label="Property description"></trix-editor>
+                    <p class="help-text">Use the toolbar for bold, lists and links. Image and file uploads are disabled.</p>
                 </div>
             </div>
 
@@ -289,7 +292,11 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="/admin/css/vendor/trix/trix.umd.min.js"></script>
 <script>
+    // Block file and image uploads: Trix would otherwise embed them inline as data URLs.
+    document.addEventListener('trix-file-accept', (event) => event.preventDefault());
+
     const propertyId = document.getElementById('propertyId').value;
     const MAX_IMAGE_MB = 5;
     let imageRowCount = 1;
@@ -323,7 +330,14 @@
             document.getElementById('address').value = p.address || '';
             document.getElementById('map_url').value = p.map_url || '';
             document.getElementById('amenities').value = Array.isArray(p.amenities) ? p.amenities.join(', ') : '';
-            document.getElementById('description').value = p.description || '';
+            const descriptionHtml = p.description || '';
+            document.getElementById('description').value = descriptionHtml;
+            const trixEl = document.querySelector('trix-editor');
+            if (trixEl.editor) {
+                trixEl.editor.loadHTML(descriptionHtml);
+            } else {
+                trixEl.addEventListener('trix-initialize', () => trixEl.editor.loadHTML(descriptionHtml), { once: true });
+            }
             document.getElementById('min_stay_days').value = p.min_stay_days || 1;
             document.getElementById('max_stay_days').value = p.max_stay_days || 30;
             document.getElementById('advance_booking_days').value = p.advance_booking_days || 90;

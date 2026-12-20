@@ -200,7 +200,10 @@ class BookingManager {
     const items = rates.map(r =>
       `<li><span>${this.escapeHtml(r.label)}</span>: <strong>Rs ${Number(r.amount).toLocaleString('en-IN')}</strong></li>`
     ).join('');
-    return `<ul class="property-rates">${items}</ul>`;
+    return `<div class="property-description property-rates-box">
+      <p class="property-rates-title">Ratelist:</p>
+      <ul class="property-rates">${items}</ul>
+    </div>`;
   }
 
   bindForm() {

@@ -3191,6 +3191,12 @@ aside .quick-booking-card {
   margin-top: 10px;
 }
 
+.property-rates-title {
+  margin: 0 0 6px;
+  font-weight: 700;
+  color: var(--accent-color);
+}
+
 .property-rates {
   margin: 0;
   padding-left: 1.25em;

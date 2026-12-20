@@ -1904,6 +1904,38 @@ body {
     margin: 4px 0;
   }
 }
+
+/* Booking cards pair: two hero cards side by side (stacked on phones) */
+.quick-booking-pair {
+  position: absolute;
+  right: 10%;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  z-index: 10;
+}
+.quick-booking-pair .quick-booking-card {
+  position: relative;
+  right: auto;
+  top: auto;
+  transform: none;
+  left: auto;
+}
+@media (max-width: 767px) {
+  .quick-booking-pair {
+    left: 50%;
+    right: auto;
+    transform: translate(-50%, -50%);
+    flex-direction: column;
+    gap: 10px;
+  }
+  .quick-booking-pair .quick-booking-card {
+    width: 55vw;
+    max-width: 200px;
+  }
+}
 .quick-booking-title {
   font-size: 1.35rem;
   background: #4e8c3a;

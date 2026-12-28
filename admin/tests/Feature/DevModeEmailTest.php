@@ -28,6 +28,7 @@ final class DevModeEmailTest extends BookingAppTestCase
             'district' => 'Srinagar',
             'address' => 'Dal Gate, Srinagar',
             'price_per_day' => 15000,
+            'advance_amount' => 5000,
             'capacity' => 300,
             'amenities' => ['Parking'],
             'is_available' => true,

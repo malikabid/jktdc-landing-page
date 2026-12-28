@@ -16,8 +16,18 @@
     {% endif %}
     <tr><td style="color:#6b7280;">Check-in</td><td>{{ booking.check_in }}</td></tr>
     <tr><td style="color:#6b7280;">Check-out</td><td>{{ booking.check_out }}</td></tr>
+    {% if booking.advance_amount is not null %}
+    <tr><td style="color:#6b7280;">Total Amount</td><td>Rs {{ booking.total_amount|number_format(2) }}</td></tr>
+    <tr><td style="color:#6b7280;">Advance Paid</td><td>Rs {{ booking.advance_amount|number_format(2) }}</td></tr>
+    <tr><td style="color:#6b7280;">Balance Due</td><td><strong>Rs {{ booking.balance_amount|number_format(2) }}</strong>{% if booking.balance_due_at_display %} by {{ booking.balance_due_at_display }}{% endif %}</td></tr>
+    {% else %}
     <tr><td style="color:#6b7280;">Total Paid</td><td>Rs {{ booking.total_amount|number_format(2) }}</td></tr>
+    {% endif %}
 </table>
+
+{% if booking.balance_amount is not null and booking.balance_amount > 0 %}
+<p style="margin:0 0 14px;">Please pay the balance of <strong>Rs {{ booking.balance_amount|number_format(2) }}</strong> using the account details on your booking page, quoting booking reference {{ booking.reference }}.</p>
+{% endif %}
 
 <p style="margin:0;">Please carry your valid photo ID on arrival.</p>
 {% endblock %}

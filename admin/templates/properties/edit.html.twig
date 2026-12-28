@@ -169,6 +169,14 @@
 
             <div class="form-row">
                 <div class="form-group full-width">
+                    <label class="form-label" for="advance_amount">Advance Amount (INR) <span class="required">*</span></label>
+                    <input type="number" class="form-control" id="advance_amount" name="advance_amount" min="1" step="0.01" required>
+                    <p class="help-text">Fixed amount guests pay now to hold a booking. The balance (total minus advance) is paid after admin confirmation.</p>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group full-width">
                     <label class="form-label">Rates shown to guests</label>
                     <div id="ratesList"></div>
                     <button type="button" class="btn-secondary" id="addRateBtn">+ Add rate</button>
@@ -628,6 +636,7 @@
             document.getElementById('type').value = p.type || 'marriage_hall';
             document.getElementById('district').value = p.district || '';
             document.getElementById('price_per_day').value = p.price_per_day || '';
+            document.getElementById('advance_amount').value = p.advance_amount || '';
             document.getElementById('capacity').value = p.capacity || 1;
             document.getElementById('address').value = p.address || '';
             document.getElementById('map_url').value = p.map_url || '';
@@ -854,6 +863,7 @@
             map_url: document.getElementById('map_url').value.trim(),
             description: document.getElementById('description').value.trim(),
             price_per_day: document.getElementById('price_per_day').value,
+            advance_amount: document.getElementById('advance_amount').value,
             capacity: document.getElementById('capacity').value,
             amenities: document.getElementById('amenities').value,
             min_stay_days: parseInt(document.getElementById('min_stay_days').value, 10),

@@ -29,3 +29,6 @@ pub/notifications/*
 pub/properties/*
 !pub/properties/.htaccess
 admin/config/storage/logs/*
+
+# graphify knowledge graph output (generated)
+graphify-out/

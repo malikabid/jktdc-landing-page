@@ -41,6 +41,7 @@ class ModuleSetting extends Model
     public const KEY_DEV_MODE_BANNER_TEXT = 'dev_mode_banner_text';
     public const KEY_DEV_MODE_SEND_EMAIL = 'dev_mode_send_email';
     public const KEY_SHOW_UNAVAILABLE_DATES = 'show_unavailable_dates';
+    public const KEY_BALANCE_DUE_HOURS = 'balance_due_hours';
     public const DEV_MODE_BANNER_TEXT_DEFAULT = 'DEV MODE IS ON. Bookings and payments made on this site are NOT VALID.';
     public const DEV_MODE_BANNER_TEXT_MAX_LENGTH = 200;
     public const KEY_ID_PROOF_RETENTION_DAYS = 'id_proof_retention_days';
@@ -67,6 +68,7 @@ class ModuleSetting extends Model
         self::KEY_HOLD_HOURS,
         self::KEY_OTP_EXPIRY_MINUTES,
         self::KEY_GUEST_MIN_LEAD_DAYS,
+        self::KEY_BALANCE_DUE_HOURS,
         self::KEY_DEV_MODE,
         self::KEY_DEV_MODE_BANNER_TEXT,
         self::KEY_SHOW_UNAVAILABLE_DATES,
@@ -92,6 +94,7 @@ class ModuleSetting extends Model
         self::KEY_CANCELLED_EXPIRED_ID_RETENTION_DAYS => '15',
         self::KEY_PAYMENT_PROOF_RETENTION_DAYS => '90',
         self::KEY_GUEST_MIN_LEAD_DAYS => '3',
+        self::KEY_BALANCE_DUE_HOURS => '48',
         self::KEY_SMTP_HOST => '',
         self::KEY_SMTP_PORT => '587',
         self::KEY_SMTP_ENCRYPTION => 'tls',
@@ -143,6 +146,7 @@ class ModuleSetting extends Model
             'hold_hours' => self::getInt(self::KEY_HOLD_HOURS, 24),
             'otp_expiry_minutes' => self::getInt(self::KEY_OTP_EXPIRY_MINUTES, 10),
             'guest_min_lead_days' => self::getInt(self::KEY_GUEST_MIN_LEAD_DAYS, 3),
+            'balance_due_hours' => self::getInt(self::KEY_BALANCE_DUE_HOURS, 48),
             'dev_mode' => self::getBool(self::KEY_DEV_MODE, false),
             'dev_mode_banner_text' => self::getDevModeBannerText(),
             'show_unavailable_dates' => self::getBool(self::KEY_SHOW_UNAVAILABLE_DATES, false),

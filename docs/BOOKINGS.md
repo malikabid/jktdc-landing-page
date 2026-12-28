@@ -67,9 +67,9 @@ All status changes go through `App\Services\BookingStatusService::transition()`,
 
 | Status | Label | Meaning | Allowed Next Statuses |
 | --- | --- | --- | --- |
-| `pending_payment` | Pending Payment | Dates held until `expires_at` (`hold_hours`); awaiting guest payment reference/proof | `processing`, `expired`, `cancelled` |
+| `pending_payment` | Pending Payment | Dates held until `expires_at` (`hold_hours`); awaiting the guest's advance payment reference/proof | `processing`, `expired`, `cancelled` |
 | `processing` | Processing | Guest submitted UTR/payment reference (and optional receipt); awaiting admin verification | `confirmed`, `cancelled` |
-| `confirmed` | Confirmed | Payment verified by admin (`verified_by`, `verified_at`); confirmation email sent | `cancelled`, `completed` |
+| `confirmed` | Confirmed | Advance verified by admin (`verified_by`, `verified_at`); `balance_due_at` set to `verified_at` plus `balance_due_hours`; confirmation email sent | `cancelled`, `completed` |
 | `completed` | Completed | Automatically set by cron once `check_out < today` | *(terminal)* |
 | `cancelled` | Cancelled | Cancelled by admin with mandatory `cancelled_reason` and optional `refund_note`; releases dates | *(terminal)* |
 | `expired` | Expired | Automatically set by cron once `pending_payment` passes `expires_at`; releases dates | *(terminal)* |
@@ -78,12 +78,14 @@ All status changes go through `App\Services\BookingStatusService::transition()`,
 - **Availability & Concurrency:** Booking creation (`BookingController::store()`) runs inside a MySQL database transaction using `SELECT ... FOR UPDATE` on the property row (`properties.id`) before checking active holds/bookings (`pending_payment`, `processing`, `confirmed`), per-property `maintenance_days` buffer, `property_blackouts`, and `min_stay_days` / `max_stay_days` / `advance_booking_days`. `cancelled` and `expired` bookings release their dates immediately. `completed` bookings release the stay dates themselves while preserving any post-checkout `maintenance_days` buffer.
 - **1-Day Cancellation Rule:** `Booking::canBeCancelledByAdmin()` and `BookingStatusService` block cancellation when `check_in` is less than 1 calendar day away (`check_in < tomorrow`, i.e., same-day or past check-in). Admin cancel always requires a non-empty `reason` (max 500 chars) and returns `422` if blocked.
 - **Reference Format:** Non-guessable 10-character uppercase alphanumeric codes (`BK-XXXXX-XXXXX`) generated with `random_int()`.
+- **Advance & Balance:** Each property has a required fixed `advance_amount` (INR). `BookingController::store()` charges `min(advance_amount, total_amount)` now and stores the rest as `balance_amount` (`total_amount` stays the full stay total). Admin confirmation sets `balance_due_at` to `verified_at` plus `balance_due_hours`. A property without an advance amount refuses online bookings with a `422`. Bookings made before this feature have null advance and balance fields and show the full total as before.
+- **Balance Access:** While a confirmed booking still has a balance, the status lookup returns `payment_account` so the guest can pay the balance. The balance is not marked paid automatically; admin records it outside this module.
 
 ---
 
 ## 3. Module Settings Reference
 
-Settings are stored in `module_settings`, seeded by `ModuleSettingsSeeder` (25 keys), and editable only by `super_admin` via `/admin/booking-settings`. Secret values (`bank_account_number`, `smtp_password`) are encrypted with AES-256-GCM (`App\Services\SettingsCrypto`) using `APP_SETTINGS_KEY` from `admin/.env`. Changes write audit rows (excluding secret values) to `settings_audit`.
+Settings are stored in `module_settings`, seeded by `ModuleSettingsSeeder` (27 keys), and editable only by `super_admin` via `/admin/booking-settings`. Secret values (`bank_account_number`, `smtp_password`) are encrypted with AES-256-GCM (`App\Services\SettingsCrypto`) using `APP_SETTINGS_KEY` from `admin/.env`. Changes write audit rows (excluding secret values) to `settings_audit`.
 
 | Key | Default | Bounds / Rule | Notes |
 | --- | --- | --- | --- |
@@ -102,6 +104,7 @@ Settings are stored in `module_settings`, seeded by `ModuleSettingsSeeder` (25 k
 | `cancelled_expired_id_retention_days` | `15` | integer `1..365` | Days after entering `cancelled`/`expired` (from `booking_events`, falling back to `updated_at`) before ID file deletion |
 | `payment_proof_retention_days` | `90` | integer `1..365` | Days after `check_out` (`completed`) or entering `cancelled`/`expired` before payment screenshot deletion |
 | `guest_min_lead_days` | `3` | integer `1..30` | Minimum days ahead a guest may book |
+| `balance_due_hours` | `48` | integer `1..336` | Hours after admin confirmation within which the guest pays the balance. Shown to guests as the balance deadline |
 | `show_unavailable_dates` | `false` | boolean | Lists blocked date ranges on property pages for guests. Independent of Dev Mode |
 | `smtp_host` | `""` | hostname / IP | SMTP server host |
 | `smtp_port` | `587` | integer `1..65535` | SMTP port |
@@ -111,7 +114,7 @@ Settings are stored in `module_settings`, seeded by `ModuleSettingsSeeder` (25 k
 | `mail_from_address` | `""` | valid email address | Sender address used by `Mailer` |
 | `mail_from_name` | `Kashmir Tourism` | string | Sender display name |
 
-Public config endpoint `GET /admin/api/public/booking-config` exposes **only** `module_enabled`, `offline_payment_enabled`, `hold_hours`, `otp_expiry_minutes`, `guest_min_lead_days`, `dev_mode`, `dev_mode_banner_text`, and `show_unavailable_dates` (the last two drive the public Dev Mode notice). Bank and UPI details are exposed only on `GET /admin/api/public/properties/{slug}` as `payment_account` (the property's own account, or the global account as fallback), so the property page can show them. SMTP and retention settings are never exposed. The same `payment_account` block is returned by the booking status lookup while the booking is `pending_payment`, so the status page can show it beside the rate totals. The global account number is shown there too, as decided for the property page.
+Public config endpoint `GET /admin/api/public/booking-config` exposes **only** `module_enabled`, `offline_payment_enabled`, `hold_hours`, `otp_expiry_minutes`, `guest_min_lead_days`, `balance_due_hours`, `dev_mode`, `dev_mode_banner_text`, and `show_unavailable_dates` (the last two drive the public Dev Mode notice). Bank and UPI details are exposed only on `GET /admin/api/public/properties/{slug}` as `payment_account` (the property's own account, or the global account as fallback), so the property page can show them. SMTP and retention settings are never exposed. The same `payment_account` block is returned by the booking status lookup while the booking is `pending_payment`, so the status page can show it beside the rate totals, and again after confirmation while a balance is still due. The global account number is shown there too, as decided for the property page.
 
 ---
 
@@ -221,7 +224,7 @@ Run on the target server **without** exposing `APP_SETTINGS_KEY` or `admin/.env`
    php -r 'require "vendor/autoload.php"; echo App\Services\SettingsCrypto::generateKey() . PHP_EOL;'
    ```
    Add the printed base64 key to `admin/.env` as `APP_SETTINGS_KEY=<generated-key>`. Keep an offline backup of this key—losing it makes stored `bank_account_number` and `smtp_password` values unreadable until re-entered.
-3. **Run database migrations and seed all 21 default settings:**
+3. **Run database migrations and seed all 27 default settings:**
    ```bash
    vendor/bin/phinx migrate -e production
    vendor/bin/phinx seed:run -s ModuleSettingsSeeder -e production
@@ -235,5 +238,7 @@ Run on the target server **without** exposing `APP_SETTINGS_KEY` or `admin/.env`
    ```
 6. **Configure Booking Settings as `super_admin`:**
    Log into `/admin/booking-settings`, configure SMTP credentials, bank/UPI details, hold/retention windows, and send a test email using **Send Test Email**. Keep `module_enabled` set to `false` until UAT passes if desired.
-7. **Smoke-test the public flow:**
+7. **Set an advance amount on every property:**
+   Each property needs an advance amount in the admin property form before its bookings can be taken. Bookings for a property without one are refused. Check every live property before enabling `module_enabled`.
+8. **Smoke-test the public flow:**
    Temporarily enable `module_enabled = true`, create a published property, test a full end-to-end booking on `/properties.html`, then verify cron & admin actions before linking the booking URLs publicly.

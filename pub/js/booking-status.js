@@ -98,7 +98,9 @@ class BookingStatusManager {
       paymentHtml = `
         <div class="booking-payment-box booking-payment-box--pending_payment">
           <strong>Payment Pending</strong>
-          <p style="margin:6px 0 0;">Please transfer the booking total using the bank or UPI details provided in your booking confirmation and email, then submit your payment reference below.</p>
+          <p style="margin:6px 0 0;">${b.advanceAmount !== null && b.advanceAmount !== undefined
+            ? `Please transfer the advance of <strong>Rs ${Number(b.advanceAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</strong>`
+            : 'Please transfer the booking total'} using the bank or UPI details shown below, then submit your payment reference.</p>
         </div>
         <form id="proofUploadForm" style="margin-top:16px;">
           <p style="margin-bottom:10px;font-weight:600;">Already paid? Upload your payment proof:</p>
@@ -139,8 +141,12 @@ class BookingStatusManager {
         <strong>${this.escapeHtml(p?.title || b.propertyTitle || 'Property')}</strong> |
         ${this.escapeHtml(b.checkIn)} to ${this.escapeHtml(b.checkOut)} (${b.nights} days) |
         Total Rs ${Number(b.totalAmount).toLocaleString('en-IN')}
+        ${b.advanceAmount !== null && b.advanceAmount !== undefined
+          ? `| Advance Rs ${Number(b.advanceAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })} | Balance Rs ${Number(b.balanceAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+          : ''}
       </div>
       ${b.status === 'pending_payment' ? this.renderPaymentGrid(b, p, data.payment_account) : ''}
+      ${b.status === 'confirmed' && b.balanceAmount > 0 ? this.renderBalanceBox(b, data.payment_account) : ''}
       ${b.paymentReference ? `<div><strong>Payment Reference:</strong> ${this.escapeHtml(b.paymentReference)}</div>` : ''}
       ${cancelHtml}
       ${paymentHtml}
@@ -223,6 +229,21 @@ class BookingStatusManager {
       <p class="property-rates-title">Account Details:</p>
       <ul class="property-rates">${items}</ul>
       ${qr}
+    </div>`;
+  }
+
+  // Confirmed with a balance outstanding: amount, deadline and account details.
+  renderBalanceBox(b, account) {
+    const due = b.balanceDueAt
+      ? new Date(b.balanceDueAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+      : null;
+    const accountHtml = this.renderAccountDetails(account);
+    return `<div class="booking-pay-grid">
+      <div class="booking-payment-box booking-payment-box--pending_payment">
+        <strong>Balance Due: Rs ${Number(b.balanceAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</strong>
+        <p style="margin:6px 0 0;">${due ? `Please pay by <strong>${this.escapeHtml(due)}</strong>.` : 'Please pay within the set number of hours after confirmation.'} Quote booking reference ${this.escapeHtml(b.reference)}.</p>
+      </div>
+      ${accountHtml ? `<div>${accountHtml}</div>` : ''}
     </div>`;
   }
 

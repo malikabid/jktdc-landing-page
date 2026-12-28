@@ -175,6 +175,12 @@
                                min="{{ bounds.guest_min_lead_days[0] }}" max="{{ bounds.guest_min_lead_days[1] }}" required>
                         <p class="help-text">Range: {{ bounds.guest_min_lead_days[0] }}–{{ bounds.guest_min_lead_days[1] }} days before check-in.</p>
                     </div>
+                    <div class="form-group">
+                        <label class="form-label" for="balance_due_hours">Balance Due (Hours After Confirmation)</label>
+                        <input type="number" class="form-control" id="balance_due_hours"
+                               min="{{ bounds.balance_due_hours[0] }}" max="{{ bounds.balance_due_hours[1] }}" required>
+                        <p class="help-text">Guests pay the balance within this many hours after admin confirms the booking. Range: {{ bounds.balance_due_hours[0] }}–{{ bounds.balance_due_hours[1] }} hours.</p>
+                    </div>
                 </div>
 
                 <div class="form-row four-cols">
@@ -386,6 +392,7 @@
         'cancelled_expired_id_retention_days',
         'payment_proof_retention_days',
         'guest_min_lead_days',
+        'balance_due_hours',
         'smtp_host',
         'smtp_port',
         'smtp_encryption',

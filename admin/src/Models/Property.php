@@ -22,6 +22,7 @@ class Property extends Model
         'map_url',
         'description',
         'price_per_day',
+        'advance_amount',
         'capacity',
         'amenities',
         'is_available',
@@ -37,6 +38,7 @@ class Property extends Model
 
     protected $casts = [
         'price_per_day' => 'float',
+        'advance_amount' => 'float',
         'capacity' => 'integer',
         'amenities' => 'array',
         'is_available' => 'boolean',
@@ -168,6 +170,7 @@ class Property extends Model
             'mapUrl' => $this->map_url,
             'description' => $this->description,
             'pricePerDay' => (float) $this->price_per_day,
+            'advanceAmount' => $this->advance_amount !== null ? (float) $this->advance_amount : null,
             'rates' => $this->rates->map(fn (PropertyRate $r) => [
                 'label' => $r->label,
                 'amount' => (float) $r->amount,

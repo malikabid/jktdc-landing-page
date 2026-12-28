@@ -202,6 +202,26 @@ class BookingManager {
     return `<ul class="property-rates">${items}</ul>`;
   }
 
+  // Advance paid now, balance paid after admin confirmation. Uses the standard rate, as the booking does.
+  renderPaymentSummary(nights) {
+    const advance = this.property?.advanceAmount;
+    if (advance === null || advance === undefined) {
+      return '<p class="booking-alert booking-alert--error" style="margin-top:10px;">Online booking is not available for this property yet.</p>';
+    }
+    const total = nights * Number(this.property.pricePerDay);
+    const payNow = Math.min(Number(advance), total);
+    const balance = total - payNow;
+    const hours = this.config?.balance_due_hours ?? 48;
+    const fmt = (n) => Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    return `<div class="property-description property-rates-box">
+      <p class="property-rates-title">Payment:</p>
+      <ul class="property-rates">
+        <li><span>Advance to pay now</span>: <strong>Rs ${fmt(payNow)}</strong></li>
+        <li><span>Balance due later</span>: <strong>Rs ${fmt(balance)}</strong> (within ${hours} hours of booking confirmation)</li>
+      </ul>
+    </div>`;
+  }
+
   renderAccountDetails(acc) {
     if (!acc) {
       return '';
@@ -260,7 +280,7 @@ class BookingManager {
         totalEl.textContent = 'Check-out date must be after check-in date.';
         return;
       }
-      totalEl.innerHTML = `<strong>Total (${nights} day${nights === 1 ? '' : 's'}):</strong>${this.renderRateTotals(nights)}`;
+      totalEl.innerHTML = `<strong>Total (${nights} day${nights === 1 ? '' : 's'}):</strong>${this.renderRateTotals(nights)}${this.renderPaymentSummary(nights)}`;
     };
 
     checkInEl.addEventListener('change', updateTotal);
@@ -423,6 +443,8 @@ class BookingManager {
   renderConfirmation(data) {
     const b = data.booking;
     const pay = data.payment_instructions;
+    const hasAdvance = b.advanceAmount !== null && b.advanceAmount !== undefined;
+    const fmt = (n) => Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
     const statusUrl = `/booking-status.html${this.buildQuerySuffix({ ref: b.reference })}`;
 
     const proofHtml = pay && b.status === 'pending_payment' ? `
@@ -444,7 +466,7 @@ class BookingManager {
     const paymentHtml = pay ? `
       <div class="booking-payment-box">
         <strong>Offline Payment Instructions</strong>
-        <p style="margin:6px 0;">Make the payment before hold expiry, then send your UTR and screenshot below.</p>
+        <p style="margin:6px 0;">${hasAdvance ? `Pay the advance of <strong>Rs ${fmt(b.advanceAmount)}</strong>` : 'Make the payment'} before hold expiry, then send your UTR and screenshot below.</p>
         <div><strong>Account Name:</strong> ${this.escapeHtml(pay.bank_account_name)}</div>
         <div><strong>Bank:</strong> ${this.escapeHtml(pay.bank_name)}</div>
         <div><strong>Account Number:</strong> ${this.escapeHtml(pay.bank_account_number)}</div>
@@ -466,6 +488,8 @@ class BookingManager {
       <div><strong>Status:</strong> ${this.escapeHtml(b.statusLabel)}</div>
       <div><strong>Dates:</strong> ${this.escapeHtml(b.checkIn)} to ${this.escapeHtml(b.checkOut)} (${b.nights} days)</div>
       <div><strong>Total (${b.nights} day${b.nights === 1 ? '' : 's'}):</strong>${this.renderRateTotals(b.nights)}</div>
+      ${hasAdvance ? `<div><strong>Advance paid now:</strong> Rs ${fmt(b.advanceAmount)}</div>
+      <div><strong>Balance due later:</strong> Rs ${fmt(b.balanceAmount)} (within ${this.config?.balance_due_hours ?? 48} hours of booking confirmation)</div>` : ''}
       ${paymentHtml}
       <a class="booking-btn" style="width:100%;margin-top:10px;" href="${this.escapeHtml(statusUrl)}">
         Check Booking Status

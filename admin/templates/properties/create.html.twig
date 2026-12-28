@@ -91,6 +91,14 @@
 
             <div class="form-row">
                 <div class="form-group full-width">
+                    <label class="form-label" for="advance_amount">Advance Amount (INR) <span class="required">*</span></label>
+                    <input type="number" class="form-control" id="advance_amount" name="advance_amount" min="1" step="0.01" required>
+                    <p class="help-text">Fixed amount guests pay now to hold a booking. The balance (total minus advance) is paid after admin confirmation.</p>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group full-width">
                     <label class="form-label">Rates shown to guests</label>
                     <div id="ratesList"></div>
                     <button type="button" class="btn-secondary" id="addRateBtn">+ Add rate</button>
@@ -369,6 +377,7 @@
             map_url: document.getElementById('map_url').value.trim(),
             description: document.getElementById('description').value.trim(),
             price_per_day: document.getElementById('price_per_day').value,
+            advance_amount: document.getElementById('advance_amount').value,
             rates: collectRates(),
             capacity: document.getElementById('capacity').value,
             amenities: document.getElementById('amenities').value,

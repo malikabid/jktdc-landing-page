@@ -333,6 +333,14 @@
                         <div class="info-item-value" id="totalAmount">-</div>
                     </div>
                     <div>
+                        <div class="info-item-label">Advance (Paid Now) / Balance (Due Later)</div>
+                        <div class="info-item-value" id="advanceBalance">-</div>
+                    </div>
+                    <div>
+                        <div class="info-item-label">Balance Due By</div>
+                        <div class="info-item-value" id="balanceDueAt">-</div>
+                    </div>
+                    <div>
                         <div class="info-item-label">Payment Reference (UTR)</div>
                         <div class="info-item-value" id="paymentRef">-</div>
                     </div>
@@ -576,6 +584,10 @@
         document.getElementById('guestContact').textContent = `${b.phone} / ${b.email}`;
         document.getElementById('guestsPurpose').textContent = `${b.guests_count} guest(s)${b.purpose ? ' — ' + b.purpose : ''}`;
         document.getElementById('totalAmount').textContent = `Rs ${Number(b.total_amount).toLocaleString('en-IN')}`;
+        document.getElementById('advanceBalance').textContent = b.advance_amount === null
+            ? 'Not applicable (booked before advance pricing)'
+            : `Rs ${Number(b.advance_amount).toLocaleString('en-IN')} / Rs ${Number(b.balance_amount).toLocaleString('en-IN')}`;
+        document.getElementById('balanceDueAt').textContent = b.balance_due_at || (b.advance_amount !== null && b.balance_amount > 0 ? 'Set when the booking is confirmed' : '-');
         document.getElementById('paymentRef').textContent = b.payment_reference || 'Not submitted yet';
         document.getElementById('expiresAt').textContent = b.expires_at || '-';
 

@@ -5,7 +5,7 @@
 
 {% block content %}
 <p style="margin:0 0 14px;">Dear {{ booking.guest_name }},</p>
-<p style="margin:0 0 16px;">Your booking request has been received and your dates are temporarily held pending payment.</p>
+<p style="margin:0 0 16px;">Your booking request has been received and your dates are temporarily held pending payment of the advance amount.</p>
 
 <table role="presentation" width="100%" cellspacing="0" cellpadding="6" style="border:1px solid #e5e7eb;border-radius:6px;margin-bottom:18px;font-size:14px;">
     <tr><td style="color:#6b7280;width:40%;">Booking Reference</td><td><strong>{{ booking.reference }}</strong></td></tr>
@@ -13,7 +13,11 @@
     <tr><td style="color:#6b7280;">Check-in</td><td>{{ booking.check_in }}</td></tr>
     <tr><td style="color:#6b7280;">Check-out</td><td>{{ booking.check_out }}</td></tr>
     <tr><td style="color:#6b7280;">Duration</td><td>{{ booking.nights }} day(s)</td></tr>
-    <tr><td style="color:#6b7280;">Total Amount</td><td><strong>Rs {{ booking.total_amount|number_format(2) }}</strong></td></tr>
+    <tr><td style="color:#6b7280;">Total Amount</td><td>Rs {{ booking.total_amount|number_format(2) }}</td></tr>
+    {% if booking.advance_amount is not null %}
+    <tr><td style="color:#6b7280;">Advance to pay now</td><td><strong>Rs {{ booking.advance_amount|number_format(2) }}</strong></td></tr>
+    <tr><td style="color:#6b7280;">Balance due later</td><td><strong>Rs {{ booking.balance_amount|number_format(2) }}</strong> (within {{ booking.balance_due_hours }} hours of booking confirmation)</td></tr>
+    {% endif %}
     <tr><td style="color:#6b7280;">Hold Expires At</td><td>{{ expires_at_display }}</td></tr>
 </table>
 

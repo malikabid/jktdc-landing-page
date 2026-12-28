@@ -433,7 +433,7 @@ class PropertyController
         $isCreate = $existing === null;
 
         if ($isCreate) {
-            foreach (['title', 'type', 'district', 'address', 'price_per_day'] as $required) {
+            foreach (['title', 'type', 'district', 'address', 'price_per_day', 'advance_amount'] as $required) {
                 if (!isset($data[$required]) || trim((string) $data[$required]) === '') {
                     return ['error' => "Field '{$required}' is required", 'status' => 400];
                 }
@@ -488,6 +488,14 @@ class PropertyController
                 return ['error' => 'Price per day must be greater than zero', 'status' => 400];
             }
             $out['price_per_day'] = round((float) $price, 2);
+        }
+
+        if ($isCreate || array_key_exists('advance_amount', $data)) {
+            $advance = $data['advance_amount'] ?? null;
+            if (!is_numeric($advance) || (float) $advance <= 0) {
+                return ['error' => 'Advance amount must be greater than zero', 'status' => 400];
+            }
+            $out['advance_amount'] = round((float) $advance, 2);
         }
 
         if (array_key_exists('map_url', $data)) {
@@ -662,6 +670,7 @@ class PropertyController
             'type_label' => $property->getTypeLabel(),
             'district' => $property->district,
             'price_per_day' => (float) $property->price_per_day,
+            'advance_amount' => $property->advance_amount !== null ? (float) $property->advance_amount : null,
             'capacity' => (int) $property->capacity,
             'is_available' => (bool) $property->is_available,
             'status' => $property->status,
@@ -754,6 +763,7 @@ class PropertyController
             'map_url' => $property->map_url,
             'description' => $property->description,
             'price_per_day' => (float) $property->price_per_day,
+            'advance_amount' => $property->advance_amount !== null ? (float) $property->advance_amount : null,
             'capacity' => (int) $property->capacity,
             'amenities' => is_array($property->amenities) ? $property->amenities : [],
             'is_available' => (bool) $property->is_available,

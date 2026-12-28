@@ -489,9 +489,22 @@ class BookingController
                 $lockedOtp->consumed_at = $now;
                 $lockedOtp->save();
 
+                $advanceAmount = $lockedProperty->advance_amount !== null
+                    ? round((float) $lockedProperty->advance_amount, 2)
+                    : 0.0;
+                if ($advanceAmount <= 0) {
+                    throw new DomainException(
+                        'Online booking is not available for this property yet. Please contact the office.',
+                        422
+                    );
+                }
+
                 $nights = $validatedDates['nights'];
                 $pricePerDay = round((float) $lockedProperty->price_per_day, 2);
                 $totalAmount = round($nights * $pricePerDay, 2);
+                // The guest pays the advance now; the rest is the balance, due after confirmation.
+                $chargedAdvance = min($advanceAmount, $totalAmount);
+                $balanceAmount = round($totalAmount - $chargedAdvance, 2);
                 $reference = $this->generateUniqueReference();
 
                 $booking = $this->statusService->createPendingBooking([
@@ -502,6 +515,8 @@ class BookingController
                     'nights' => $nights,
                     'price_per_day' => $pricePerDay,
                     'total_amount' => $totalAmount,
+                    'advance_amount' => $chargedAdvance,
+                    'balance_amount' => $balanceAmount,
                     'guest_name' => $guestName,
                     'phone' => $phone,
                     'email' => $email,
@@ -733,11 +748,21 @@ class BookingController
                     'amount' => (float) $r->amount,
                 ])->values()->toArray(),
             ] : null,
-            'payment_account' => $booking->status === Booking::STATUS_PENDING_PAYMENT && $booking->property
+            // Shown while the advance is unpaid, and again after confirmation while a balance is still due.
+            'payment_account' => $this->lookupNeedsPaymentAccount($booking) && $booking->property
                 ? $this->publicPaymentAccount($booking->property)
                 : null,
             'events' => $booking->events->map(fn (BookingEvent $e) => $e->toPublicArray())->toArray(),
         ]);
+    }
+
+    private function lookupNeedsPaymentAccount(Booking $booking): bool
+    {
+        if ($booking->status === Booking::STATUS_PENDING_PAYMENT) {
+            return true;
+        }
+
+        return $booking->status === Booking::STATUS_CONFIRMED && (float) $booking->balance_amount > 0;
     }
 
     public function adminIndex(Request $request, Response $response): Response
@@ -817,12 +842,17 @@ class BookingController
         $note = trim((string) ($data['note'] ?? 'Payment verified by admin.'));
         $userId = $request->getAttribute('user_id');
 
+        $balanceDueAt = Carbon::now()->addHours(
+            max(1, ModuleSetting::getInt(ModuleSetting::KEY_BALANCE_DUE_HOURS, 48))
+        );
+
         try {
             $this->statusService->transition(
                 $booking,
                 Booking::STATUS_CONFIRMED,
                 $userId !== null ? (int) $userId : null,
-                $note !== '' ? $note : 'Payment verified by admin.'
+                $note !== '' ? $note : 'Payment verified by admin.',
+                ['balance_due_at' => $balanceDueAt]
             );
         } catch (DomainException | InvalidArgumentException $e) {
             $code = $e->getCode();
@@ -1003,6 +1033,10 @@ class BookingController
             'check_out' => $booking->check_out?->format('Y-m-d'),
             'nights' => (int) $booking->nights,
             'total_amount' => (float) $booking->total_amount,
+            'advance_amount' => $booking->advance_amount !== null ? (float) $booking->advance_amount : null,
+            'balance_amount' => $booking->balance_amount !== null ? (float) $booking->balance_amount : null,
+            'balance_due_at_display' => $booking->balance_due_at?->format('d M Y, h:i A') ?? '',
+            'balance_due_hours' => max(1, ModuleSetting::getInt(ModuleSetting::KEY_BALANCE_DUE_HOURS, 48)),
             'payment_reference' => $booking->payment_reference,
             'cancelled_reason' => $booking->cancelled_reason,
             'refund_note' => $booking->refund_note,
@@ -1042,6 +1076,8 @@ class BookingController
             'check_out' => $booking->check_out?->format('Y-m-d'),
             'nights' => (int) $booking->nights,
             'total_amount' => (float) $booking->total_amount,
+            'advance_amount' => $booking->advance_amount !== null ? (float) $booking->advance_amount : null,
+            'balance_amount' => $booking->balance_amount !== null ? (float) $booking->balance_amount : null,
             'status' => $booking->status,
             'status_label' => $booking->getStatusLabel(),
             'payment_reference' => $booking->payment_reference,
@@ -1063,6 +1099,9 @@ class BookingController
             'nights' => (int) $booking->nights,
             'price_per_day' => (float) $booking->price_per_day,
             'total_amount' => (float) $booking->total_amount,
+            'advance_amount' => $booking->advance_amount !== null ? (float) $booking->advance_amount : null,
+            'balance_amount' => $booking->balance_amount !== null ? (float) $booking->balance_amount : null,
+            'balance_due_at' => $booking->balance_due_at?->format('Y-m-d H:i:s'),
             'guest_name' => $booking->guest_name,
             'phone' => $booking->phone,
             'email' => $booking->email,

@@ -29,6 +29,7 @@ class BookingSettingsController
         ModuleSetting::KEY_CANCELLED_EXPIRED_ID_RETENTION_DAYS => [1, 365],
         ModuleSetting::KEY_PAYMENT_PROOF_RETENTION_DAYS => [1, 365],
         ModuleSetting::KEY_GUEST_MIN_LEAD_DAYS => [1, 30],
+        ModuleSetting::KEY_BALANCE_DUE_HOURS => [1, 336],
         ModuleSetting::KEY_SMTP_PORT => [1, 65535],
     ];
 

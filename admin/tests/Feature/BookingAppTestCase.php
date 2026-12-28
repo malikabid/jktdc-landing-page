@@ -277,6 +277,7 @@ abstract class BookingAppTestCase extends TestCase
             $table->string('map_url', 500)->nullable();
             $table->text('description')->nullable();
             $table->decimal('price_per_day', 10, 2);
+            $table->decimal('advance_amount', 10, 2)->nullable();
             $table->unsignedInteger('capacity')->default(1);
             $table->text('amenities')->nullable();
             $table->boolean('is_available')->default(true);
@@ -341,6 +342,8 @@ abstract class BookingAppTestCase extends TestCase
             $table->unsignedInteger('nights');
             $table->decimal('price_per_day', 10, 2);
             $table->decimal('total_amount', 12, 2);
+            $table->decimal('advance_amount', 12, 2)->nullable();
+            $table->decimal('balance_amount', 12, 2)->nullable();
             $table->string('guest_name', 255);
             $table->string('phone', 30);
             $table->string('email', 255);
@@ -361,6 +364,7 @@ abstract class BookingAppTestCase extends TestCase
             $table->text('refund_note')->nullable();
             $table->unsignedInteger('verified_by')->nullable();
             $table->dateTime('verified_at')->nullable();
+            $table->dateTime('balance_due_at')->nullable();
             $table->timestamps();
         });
 

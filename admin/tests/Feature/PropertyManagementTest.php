@@ -34,6 +34,7 @@ final class PropertyManagementTest extends BookingAppTestCase
             'district' => 'Srinagar',
             'address' => 'Residency Road, Srinagar',
             'price_per_day' => 25000,
+            'advance_amount' => 5000,
             'capacity' => 300,
             'rates' => [
                 ['label' => 'Members', 'amount' => 25000],
@@ -127,6 +128,7 @@ final class PropertyManagementTest extends BookingAppTestCase
             'district' => 'Srinagar',
             'address' => 'Boulevard Road, Srinagar',
             'price_per_day' => 4500,
+            'advance_amount' => 1500,
             'rates' => [
                 ['label' => 'Members', 'amount' => 4500],
                 ['label' => 'Non members', 'amount' => 5000],
